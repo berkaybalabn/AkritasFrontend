@@ -23,4 +23,7 @@ Vue 3 (`<script setup>`, TypeScript), Vite, Pinia, Vue Router, Tailwind v4 (`src
 - **Soru ekranı:** `QuizModal.vue` tam ekran; tahminde ekran içi tuş takımı (klavye de çalışır). Tur bitince katılımcıya ~3.8 sn aynı ekranda doğru cevap yeşil, yanlış verilenler kırmızı gösterilir (`last_turn`'den). Katılımcı olmayan alttaki sonuç kartını görür.
 - **İlçe seçimi tek dokunuş:** `GameView.onPick` onay sormadan meydan okuma/fetih/devri yapar.
 - **Logo:** `public/logo.jpg`, `favicon.png`, `icon-192.png` (kaynak: kullanıcının verdiği kule logosu).
+- **Renkler karaktere göre:** `data/avatars.ts` `AVATAR_COLORS`; piyon gövdesi, ele geçirilen ilçeler ve skor rozeti bu renkte. `playerColors()` aynı karakter seçildiyse ikinci oyuncuya yedek renk verir. Backend'de renk yok, tamamen frontend.
+- **Düello animasyonu:** ilçe bir rakipten alınınca (`IstanbulMap.vue`, `loserId` dolu) galip piyon en yakın kendi ilçesinden koşar, çarpışmada yenilen piyon savrulur, sonra renk yayılır; ses: `playClash` + fetih/kayıp sesi.
+- **Maç sonu:** süre dolduğunda başlamış tur/seçim tamamlanır ("Son hamle"); sonuç ekranı son hamleyi göstermek için ~4 sn gecikmeli açılır.
 

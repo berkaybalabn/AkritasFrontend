@@ -5,6 +5,7 @@ import { useMatchStore } from '@/stores/matchStore'
 import IstanbulMap from '@/components/map/IstanbulMap.vue'
 import PButton from '@/components/ui/PButton.vue'
 import PawnToken from '@/components/ui/PawnToken.vue'
+import { playerColors } from '@/data/avatars'
 import { playDefeat, playDraw, playVictory } from '@/audio/sfx'
 
 const route = useRoute()
@@ -16,6 +17,7 @@ onMounted(() => match.attach(id))
 onBeforeUnmount(() => match.detach())
 
 const s = computed(() => match.state)
+const colors = computed(() => playerColors(s.value?.players ?? []))
 const verdict = computed(() => {
   const r = s.value?.result
   if (!r) return null
@@ -64,7 +66,7 @@ function again() {
 
       <div class="mt-4 flex gap-3">
         <div v-for="p in s.players" :key="p.id" class="flex-1 rounded-2xl bg-surface p-4 text-center shadow-soft">
-          <PawnToken :avatar="p.avatar" :slot-no="p.slot" class="mx-auto mb-1 h-16 w-12" />
+          <PawnToken :avatar="p.avatar" :color="colors[p.id]" class="mx-auto mb-1 h-16 w-12" />
           <p class="truncate text-sm font-extrabold">{{ p.username }}{{ p.id === s.you.player_id ? ' (Sen)' : '' }}</p>
           <p class="text-4xl font-black" :style="{ color: 'var(--color-ink)' }">{{ p.district_count }}</p>
           <p class="mt-1 text-xs font-bold text-ink-soft">ilçe</p>

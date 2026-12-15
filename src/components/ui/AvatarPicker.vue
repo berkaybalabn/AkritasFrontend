@@ -2,7 +2,7 @@
 import { AVATARS } from '@/data/avatars'
 import PawnToken from './PawnToken.vue'
 
-defineProps<{ modelValue: string; slotNo?: 1 | 2 }>()
+defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 </script>
 
@@ -19,7 +19,7 @@ const emit = defineEmits<{ 'update:modelValue': [string] }>()
       :class="modelValue === a.key ? 'border-ink bg-surface shadow-soft' : 'border-transparent bg-cream hover:border-line'"
       @click="emit('update:modelValue', a.key)"
     >
-      <PawnToken :avatar="a.key" :slot-no="slotNo ?? 1" class="h-[4.5rem] w-[3.4rem]" />
+      <PawnToken :avatar="a.key" class="h-[4.5rem] w-[3.4rem]" />
       <span class="text-center text-[10.5px] font-extrabold leading-tight">{{ a.label }}</span>
     </button>
   </div>

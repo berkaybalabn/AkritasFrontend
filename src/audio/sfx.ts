@@ -81,6 +81,16 @@ function horn(c: AudioContext, freq: number, start: number, dur: number, gain = 
 
 // ---- dışa açık efektler
 
+/** İki piyon çarpıştı: metal şakırtısı + darbe */
+export function playClash() {
+  const c = audio()
+  if (!c) return
+  noise(c, { dur: 0.18, gain: 0.35, freq: 3200 })
+  tone(c, { freq: 880, to: 600, dur: 0.22, type: 'square', gain: 0.07, lowpass: 3000 })
+  tone(c, { freq: 1320, to: 900, dur: 0.18, type: 'square', gain: 0.05, lowpass: 3500 })
+  drum(c, 0.02, 0.45)
+}
+
 /** Bir ilçe fethedildi: davul + kısa zafer borusu */
 export function playCapture() {
   const c = audio()

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { DistrictCode, DistrictInfo, PlayerInfo } from '@/types/api'
 import PawnToken from '@/components/ui/PawnToken.vue'
+import { playerColors } from '@/data/avatars'
 import { BACKGROUND, DISTRICT_GEO, MAP_VIEW } from './geoData'
 
 const props = defineProps<{
@@ -17,15 +18,15 @@ const emit = defineEmits<{ select: [code: DistrictCode] }>()
 
 const codes = Object.keys(DISTRICT_GEO) as DistrictCode[]
 const byCode = computed(() => Object.fromEntries(props.districts.map((d) => [d.code, d])) as Record<DistrictCode, DistrictInfo>)
+const colors = computed(() => playerColors(props.players))
 
 const FREE = 'var(--color-free)'
 function colorOf(ownerId: string | null | undefined): string {
-  const p = ownerId ? props.players.find((x) => x.id === ownerId) : undefined
-  return p ? (p.slot === 1 ? 'var(--color-p1)' : 'var(--color-p2)') : FREE
+  return (ownerId && colors.value[ownerId]) || FREE
 }
+const playerById = (id: string | null | undefined) => (id ? props.players.find((x) => x.id === id) : undefined)
 function owner(code: DistrictCode): PlayerInfo | undefined {
-  const id = byCode.value[code]?.owner_id
-  return id ? props.players.find((p) => p.id === id) : undefined
+  return playerById(byCode.value[code]?.owner_id)
 }
 
 const isSelectable = (code: DistrictCode) => props.selectable?.includes(code) ?? false
@@ -34,10 +35,10 @@ function pick(code: DistrictCode) {
   if (isSelectable(code)) emit('select', code)
 }
 
-// ------------------------------------------------------------------ fetih animasyonu
-const SWEEP_MS = 1700 // renk, ilçenin merkezinden dışa doğru yavaşça yayılır
-const TOTAL_MS = 1900
+// ------------------------------------------------------------------ fetih / düello animasyonu
 const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const CHARGE_MS = 700 // saldıran piyon hedefe koşar
+const SWEEP_MS = 1700 // renk, ilçenin merkezinden dışa doğru yavaşça yayılır
 
 interface Anim {
   code: DistrictCode
@@ -45,6 +46,15 @@ interface Anim {
   to: string
   start: number
   tone: 'gain' | 'loss' | 'other'
+  winnerId: string
+  /** Doluysa düello: ilçe bir rakipten alındı */
+  loserId: string | null
+  origin: [number, number]
+  /** çarpışma anı (ms) */
+  impact: number
+  /** renk yayılmasının başladığı an (ms) */
+  sweepAt: number
+  total: number
 }
 const anims = ref<Anim[]>([])
 const clock = ref(0)
@@ -53,8 +63,25 @@ let prevOwners: Record<string, string | null> | null = null
 
 function frame() {
   clock.value = performance.now()
-  anims.value = anims.value.filter((a) => clock.value - a.start < TOTAL_MS)
+  anims.value = anims.value.filter((a) => clock.value - a.start < a.total)
   raf = anims.value.length ? requestAnimationFrame(frame) : 0
+}
+
+/** Saldıran piyonun yola çıkacağı nokta: kendi en yakın ilçesi, yoksa haritanın altı. */
+function originFor(winnerId: string, code: DistrictCode, cur: Record<string, string | null>): [number, number] {
+  const [tx, ty] = DISTRICT_GEO[code].label
+  let best: [number, number] | null = null
+  let bestD = Infinity
+  for (const c of codes) {
+    if (c === code || cur[c] !== winnerId) continue
+    const [x, y] = DISTRICT_GEO[c].label
+    const d = Math.hypot(x - tx, y - ty)
+    if (d < bestD) {
+      bestD = d
+      best = [x, y]
+    }
+  }
+  return best ?? [tx, MAP_VIEW.height + 60]
 }
 
 watch(
@@ -64,16 +91,27 @@ watch(
     if (prevOwners && !reduceMotion) {
       const now = performance.now()
       for (const code of codes) {
-        if (cur[code] && cur[code] !== prevOwners[code]) {
+        const winnerId = cur[code]
+        if (winnerId && winnerId !== prevOwners[code]) {
           const mine = props.meId
+          const loserId = prevOwners[code] ?? null
+          const duel = loserId !== null
+          const impact = duel ? CHARGE_MS : 0
+          const sweepAt = duel ? impact + 250 : 0
           anims.value = [
             ...anims.value.filter((a) => a.code !== code),
             {
               code,
-              from: colorOf(prevOwners[code]),
-              to: colorOf(cur[code]),
+              from: colorOf(loserId),
+              to: colorOf(winnerId),
               start: now,
-              tone: !mine ? 'other' : cur[code] === mine ? 'gain' : 'loss',
+              tone: !mine ? 'other' : winnerId === mine ? 'gain' : 'loss',
+              winnerId,
+              loserId,
+              origin: originFor(winnerId, code, cur),
+              impact,
+              sweepAt,
+              total: sweepAt + SWEEP_MS + 200,
             },
           ]
         }
@@ -91,8 +129,11 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 const animOf = (code: DistrictCode) => anims.value.find((a) => a.code === code)
 const elapsed = (a: Anim) => Math.max(0, clock.value - a.start)
+/** Çarpışmadan beri geçen süre (çarpışmadan önce negatif) */
+const sinceImpact = (a: Anim) => elapsed(a) - a.impact
+const sinceSweep = (a: Anim) => elapsed(a) - a.sweepAt
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-const easeInOut = (t: number) => t * t * (3 - 2 * t) // yumuşak: renk yavaş yavaş yayılır
+const smooth = (t: number) => t * t * (3 - 2 * t) // yumuşak: renk yavaş yavaş yayılır
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 const backOut = (t: number) => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2)
 
@@ -107,39 +148,91 @@ function baseFill(code: DistrictCode) {
   const a = animOf(code)
   return a ? a.from : colorOf(byCode.value[code]?.owner_id)
 }
-const sweepRadius = (a: Anim) => easeInOut(clamp01(elapsed(a) / SWEEP_MS)) * 340
-const flashOpacity = (a: Anim) => Math.max(0, 1 - elapsed(a) / 220) * 0.9
+const sweepRadius = (a: Anim) => smooth(clamp01(sinceSweep(a) / SWEEP_MS)) * 340
+const flashOpacity = (a: Anim) => (sinceImpact(a) < 0 ? 0 : Math.max(0, 1 - sinceImpact(a) / 220) * 0.9)
 function slamTransform(a: Anim) {
-  const t = elapsed(a) / 1000
-  const s = 1 + 0.09 * Math.exp(-t * 4.2) * Math.cos(t * 20)
+  const e = sinceImpact(a)
+  if (e < 0) return undefined
+  const t = e / 1000
+  const sc = 1 + 0.09 * Math.exp(-t * 4.2) * Math.cos(t * 20)
   const r = 1.8 * Math.exp(-t * 5) * Math.sin(t * 38)
   const [cx, cy] = center(a.code)
-  return `translate(${cx} ${cy}) scale(${s.toFixed(4)}) rotate(${r.toFixed(3)}) translate(${-cx} ${-cy})`
+  return `translate(${cx} ${cy}) scale(${sc.toFixed(4)}) rotate(${r.toFixed(3)}) translate(${-cx} ${-cy})`
 }
 function ring(a: Anim) {
-  const p = clamp01(elapsed(a) / 1100)
-  return { r: 14 + easeOut(p) * 105, opacity: (1 - p) * 0.9, width: 8 * (1 - p) + 1 }
+  const p = clamp01(sinceImpact(a) / 1100)
+  return { r: 14 + easeOut(p) * 105, opacity: sinceImpact(a) < 0 ? 0 : (1 - p) * 0.9, width: 8 * (1 - p) + 1 }
 }
 function particles(a: Anim) {
-  const p = clamp01(elapsed(a) / 950)
+  const p = clamp01(sinceImpact(a) / 950)
   const [cx, cy] = center(a.code)
   return Array.from({ length: 12 }, (_, i) => {
     const ang = (i / 12) * Math.PI * 2 + 0.35
     const dist = easeOut(p) * (55 + (i % 3) * 22)
-    return { x: cx + Math.cos(ang) * dist, y: cy + Math.sin(ang) * dist, r: 5.5 * (1 - p) + 1, o: 1 - p }
+    return { x: cx + Math.cos(ang) * dist, y: cy + Math.sin(ang) * dist, r: 5.5 * (1 - p) + 1, o: sinceImpact(a) < 0 ? 0 : 1 - p }
   })
 }
+/** Normal fetihte piyon renk yayılırken zıplayarak düşer; düelloda galip piyon zaten yerindedir. */
 function pawnTransform(a: Anim, x: number, y: number) {
-  const s = backOut(clamp01((elapsed(a) - 900) / 650))
-  return `translate(${x} ${y}) scale(${Math.max(0.001, s).toFixed(3)}) translate(${-x} ${-y})`
+  if (a.loserId) return undefined
+  const sc = backOut(clamp01((elapsed(a) - 900) / 650))
+  return `translate(${x} ${y}) scale(${Math.max(0.001, sc).toFixed(3)}) translate(${-x} ${-y})`
 }
-/** Tüm harita, fetih anında sarsılır (kaybeden taraf için daha sert). */
+/** Haritada o an görünen piyon sahibi: düelloda çarpışmaya kadar yenilen oyuncu. */
+function shownOwner(code: DistrictCode): PlayerInfo | undefined {
+  const a = animOf(code)
+  if (a?.loserId && sinceImpact(a) < 0) return playerById(a.loserId)
+  return owner(code)
+}
+
+// --- düello: saldıran piyon koşar, çarpışınca yenilen piyon savrulur
+const PW = 36
+const PH = 48
+const topLeft = ([x, y]: [number, number]) => [x - PW / 2, y - 50] as const
+function charger(a: Anim) {
+  const t = clamp01(elapsed(a) / a.impact)
+  const [ox, oy] = topLeft(a.origin)
+  const [tx, ty] = topLeft(center(a.code))
+  const k = t * t * (3 - 2 * t)
+  const hop = Math.abs(Math.sin(t * Math.PI * 4)) * 10 * (1 - t * 0.4) // koşarken zıplama
+  const x = ox + (tx - ox) * k
+  const y = oy + (ty - oy) * k - hop - Math.sin(t * Math.PI) * 14
+  const lean = (tx - ox) >= 0 ? 12 : -12
+  return { x, y, transform: `rotate(${(lean * Math.sin(t * Math.PI)).toFixed(1)} ${x + PW / 2} ${y + PH})` }
+}
+function knocked(a: Anim) {
+  const e = sinceImpact(a)
+  const p = clamp01(e / 700)
+  const [tx, ty] = topLeft(center(a.code))
+  const dx = center(a.code)[0] - a.origin[0]
+  const dy = center(a.code)[1] - a.origin[1]
+  const len = Math.hypot(dx, dy) || 1
+  const push = easeOut(p) * 85
+  const x = tx + (dx / len) * push
+  const y = ty + (dy / len) * push - Math.sin(p * Math.PI) * 38
+  const spin = (dx >= 0 ? 1 : -1) * p * 200
+  return { x, y, opacity: 1 - smooth(clamp01((p - 0.25) / 0.75)), transform: `rotate(${spin.toFixed(1)} ${x + PW / 2} ${y + PH / 2})` }
+}
+function burst(a: Anim) {
+  const p = clamp01(sinceImpact(a) / 520)
+  const [cx, cy] = center(a.code)
+  return Array.from({ length: 10 }, (_, i) => {
+    const ang = (i / 10) * Math.PI * 2
+    const r0 = 12 + easeOut(p) * 14
+    const r1 = 24 + easeOut(p) * 36
+    return { x1: cx + Math.cos(ang) * r0, y1: cy - 14 + Math.sin(ang) * r0, x2: cx + Math.cos(ang) * r1, y2: cy - 14 + Math.sin(ang) * r1, o: sinceImpact(a) < 0 ? 0 : 1 - p }
+  })
+}
+const inCharge = (a: Anim) => !!a.loserId && elapsed(a) < a.impact
+const inKnock = (a: Anim) => !!a.loserId && sinceImpact(a) >= 0 && sinceImpact(a) < 700
+
+/** Tüm harita çarpışma anında sarsılır (kaybeden taraf için daha sert). */
 const shake = computed(() => {
   let dx = 0
   let dy = 0
   for (const a of anims.value) {
-    const e = elapsed(a)
-    if (e > 800) continue
+    const e = sinceImpact(a)
+    if (e < 0 || e > 800) continue
     const amp = (a.tone === 'loss' ? 9 : 6) * Math.exp(-e / 240)
     dx += amp * Math.sin(e / 17)
     dy += amp * 0.7 * Math.cos(e / 21)
@@ -202,11 +295,24 @@ const ringColor = (a: Anim) => (a.tone === 'gain' ? '#F4B942' : a.tone === 'loss
 
       <!-- Etiketler ve piyonlar üstte, tıklamayı engellemez -->
       <g v-for="code in orderedCodes" :key="`l-${code}`" class="overlay">
-        <g v-if="owner(code)" :transform="animOf(code) ? pawnTransform(animOf(code)!, DISTRICT_GEO[code].label[0], DISTRICT_GEO[code].label[1] - 2) : undefined">
-          <PawnToken :avatar="owner(code)!.avatar" :slot-no="owner(code)!.slot" :x="DISTRICT_GEO[code].label[0] - 18" :y="DISTRICT_GEO[code].label[1] - 50" :width="36" :height="48" />
+        <g v-if="shownOwner(code)" :transform="animOf(code) ? pawnTransform(animOf(code)!, DISTRICT_GEO[code].label[0], DISTRICT_GEO[code].label[1] - 2) : undefined">
+          <PawnToken :avatar="shownOwner(code)!.avatar" :color="colors[shownOwner(code)!.id]" :x="DISTRICT_GEO[code].label[0] - 18" :y="DISTRICT_GEO[code].label[1] - 50" :width="36" :height="48" />
         </g>
-        <text :x="DISTRICT_GEO[code].label[0]" :y="DISTRICT_GEO[code].label[1] + (owner(code) ? 16 : 6)" text-anchor="middle" class="label">{{ byCode[code]?.name }}</text>
+        <text :x="DISTRICT_GEO[code].label[0]" :y="DISTRICT_GEO[code].label[1] + (shownOwner(code) ? 16 : 6)" text-anchor="middle" class="label">{{ byCode[code]?.name }}</text>
       </g>
+
+      <!-- Düello: saldıran piyon koşar, çarpışınca yenilen piyon savrulur -->
+      <template v-for="a in anims" :key="`duel-${a.code}`">
+        <g v-if="inCharge(a) && playerById(a.winnerId)" class="overlay" :transform="charger(a).transform">
+          <PawnToken :avatar="playerById(a.winnerId)!.avatar" :color="colors[a.winnerId]" :x="charger(a).x" :y="charger(a).y" :width="36" :height="48" />
+        </g>
+        <g v-if="inKnock(a) && playerById(a.loserId)" class="overlay" :transform="knocked(a).transform" :opacity="knocked(a).opacity">
+          <PawnToken :avatar="playerById(a.loserId)!.avatar" :color="colors[a.loserId!]" :x="knocked(a).x" :y="knocked(a).y" :width="36" :height="48" />
+        </g>
+        <g v-if="a.loserId" class="overlay">
+          <line v-for="(l, i) in burst(a)" :key="i" :x1="l.x1" :y1="l.y1" :x2="l.x2" :y2="l.y2" stroke="#F4B942" stroke-width="3.5" stroke-linecap="round" :opacity="l.o" />
+        </g>
+      </template>
 
       <!-- Şok dalgası ve parçacıklar -->
       <g v-for="a in anims" :key="`fx-${a.code}`" class="overlay">

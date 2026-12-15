@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { avatarOf } from '@/data/avatars'
+import { avatarOf, colorOfAvatar } from '@/data/avatars'
 
 /**
- * Osmanlı birliklerinden esinlenen karakter piyonları. Gövde rengi oyuncu rengidir; başlık ve eşya karaktere özgüdür.
+ * Osmanlı birliklerinden esinlenen karakter piyonları. Gövde rengi karakterin (ya da çakışmada oyuncunun) rengidir; başlık ve eşya karaktere özgüdür.
  * Hem HTML içinde hem harita SVG'sinin içinde kullanılır (`x/y/width/height` verilirse iç içe svg olarak konumlanır).
  */
-const props = defineProps<{ avatar: string; slotNo: 1 | 2 }>()
+const props = defineProps<{ avatar: string; color?: string }>()
 const key = computed(() => avatarOf(props.avatar).key)
-const body = computed(() => (props.slotNo === 1 ? 'var(--color-p1)' : 'var(--color-p2)'))
+const body = computed(() => props.color ?? colorOfAvatar(props.avatar))
 </script>
 
 <template>

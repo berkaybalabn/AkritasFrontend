@@ -8,7 +8,8 @@ import QuizModal from '@/components/quiz/QuizModal.vue'
 import PlayerChip from '@/components/ui/PlayerChip.vue'
 import TimerBar from '@/components/ui/TimerBar.vue'
 import { CATEGORY_META } from '@/components/ui/categories'
-import { isMuted, playCapture, playCorrect, playLoss, playWrong, setMuted } from '@/audio/sfx'
+import { playerColors } from '@/data/avatars'
+import { isMuted, playCapture, playClash, playCorrect, playLoss, playWrong, setMuted } from '@/audio/sfx'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,25 +21,35 @@ onBeforeUnmount(() => {
   match.detach()
   clearTimeout(autoStartTimer)
   clearTimeout(revealTimer)
+  clearTimeout(resultTimer)
 })
 
 const s = computed(() => match.state)
+const colors = computed(() => playerColors(s.value?.players ?? []))
 const meId = computed(() => s.value?.you.player_id ?? '')
 const oppName = computed(() => match.opponent?.username ?? 'Rakip')
 
+let resultTimer: ReturnType<typeof setTimeout> | undefined
 // ---- yönlendirmeler
 watch(
   () => [s.value?.status, match.fatal] as const,
   ([status, fatal]) => {
     if (fatal) void router.replace({ name: 'home' })
     else if (status === 'waiting') void router.replace({ name: 'lobby', params: { id } })
-    else if (status === 'completed') void router.replace({ name: 'result', params: { id } })
+    else if (status === 'completed') {
+      // Son hamlenin (ilçe değişimi, düello) görülebilmesi için sonuç ekranı biraz gecikmeli açılır
+      const natural = s.value?.result?.reason === 'time_up' || s.value?.result?.reason === 'all_conquered'
+      clearTimeout(resultTimer)
+      resultTimer = setTimeout(() => void router.replace({ name: 'result', params: { id } }), natural ? 4200 : 0)
+    }
     else if (status === 'cancelled') void router.replace({ name: 'home' })
   },
 )
 
 // ---- süre göstergeleri
 const matchRemaining = computed(() => (s.value ? match.remainingSeconds(s.value.match_ends_at) : 0))
+/** Süre bitti ama başlamış tur/ilçe seçimi tamamlanıyor */
+const lastMove = computed(() => s.value?.status === 'in_progress' && matchRemaining.value <= 0 && s.value.step !== 'idle')
 const clock = computed(() => {
   const t = Math.ceil(matchRemaining.value)
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
@@ -99,11 +110,18 @@ watch(
     if (prevOwners) {
       let gained = false
       let lost = false
+      let duel = false
       for (const [code, ownerId] of Object.entries(cur)) {
-        if (ownerId && ownerId !== prevOwners[code]) ownerId === meId.value ? (gained = true) : (lost = true)
+        if (ownerId && ownerId !== prevOwners[code]) {
+          ownerId === meId.value ? (gained = true) : (lost = true)
+          if (prevOwners[code]) duel = true
+        }
       }
-      if (gained) playCapture()
-      else if (lost) playLoss()
+      // Meydan okumada önce piyonlar çarpışır, sonra fetih sesi gelir (haritadaki animasyonla eşzamanlı)
+      const delay = duel ? 700 : 0
+      if (duel) playClash()
+      if (gained) setTimeout(playCapture, delay)
+      else if (lost) setTimeout(playLoss, delay)
     }
     prevOwners = cur
   },
@@ -198,12 +216,12 @@ async function giveUp() {
     <div v-if="match.error" class="rounded-2xl bg-p1/30 px-4 py-2 text-center text-sm font-bold" role="alert">{{ match.error }}</div>
 
     <header class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-      <PlayerChip v-for="p in s.players.slice(0, 1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" />
+      <PlayerChip v-for="p in s.players.slice(0, 1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" :color="colors[p.id] ?? '#8D99AE'" />
       <div class="order-first w-full shrink-0 px-1 text-center leading-none sm:order-none sm:w-auto">
         <div class="text-2xl font-black tabular-nums" :class="matchRemaining <= 30 ? 'text-p1' : ''" aria-label="Kalan süre">{{ clock }}</div>
-        <div class="mt-1 text-[10px] font-extrabold uppercase tracking-wider text-ink-soft">Akritas</div>
+        <div class="mt-1 text-[10px] font-extrabold uppercase tracking-wider" :class="lastMove ? 'animate-pulse text-p1' : 'text-ink-soft'">{{ lastMove ? 'Son hamle' : 'Akritas' }}</div>
       </div>
-      <PlayerChip v-for="p in s.players.slice(1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" />
+      <PlayerChip v-for="p in s.players.slice(1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" :color="colors[p.id] ?? '#8D99AE'" />
     </header>
 
     <section class="flex flex-1 items-center"><IstanbulMap :districts="s.districts" :players="s.players" :selectable="selectable" :selected="selected" :me-id="meId" @select="onPick" /></section>
