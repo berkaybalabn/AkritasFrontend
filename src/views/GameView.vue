@@ -9,6 +9,7 @@ import PlayerChip from '@/components/ui/PlayerChip.vue'
 import PButton from '@/components/ui/PButton.vue'
 import TimerBar from '@/components/ui/TimerBar.vue'
 import { CATEGORY_META } from '@/components/ui/categories'
+import { isMuted, playCapture, playCorrect, playLoss, playWrong, setMuted } from '@/audio/sfx'
 
 const route = useRoute()
 const router = useRouter()
@@ -88,6 +89,32 @@ watch(
   { immediate: true },
 )
 
+// ---- Ses: ilçe kazanma / kaybetme
+let prevOwners: Record<string, string | null> | null = null
+watch(
+  () => s.value?.districts,
+  (ds) => {
+    if (!ds) return
+    const cur = Object.fromEntries(ds.map((d) => [d.code, d.owner_id])) as Record<string, string | null>
+    if (prevOwners) {
+      let gained = false
+      let lost = false
+      for (const [code, ownerId] of Object.entries(cur)) {
+        if (ownerId && ownerId !== prevOwners[code]) ownerId === meId.value ? (gained = true) : (lost = true)
+      }
+      if (gained) playCapture()
+      else if (lost) playLoss()
+    }
+    prevOwners = cur
+  },
+  { immediate: true },
+)
+const muted = ref(isMuted())
+function toggleSound() {
+  muted.value = !muted.value
+  setMuted(muted.value)
+}
+
 // ---- Tur sonucu kartı
 const reveal = ref<RevealedTurn | null>(null)
 let revealTimer: ReturnType<typeof setTimeout> | undefined
@@ -102,7 +129,11 @@ watch(
     }
     if (tid && tid !== seenTurn) {
       seenTurn = tid
-      reveal.value = s.value!.last_turn
+      const lt = s.value!.last_turn!
+      if (lt.attacker_id === meId.value || lt.defender_id === meId.value) {
+        ;(lt.attacker_won === (lt.attacker_id === meId.value) ? playCorrect : playWrong)()
+      }
+      reveal.value = lt
       clearTimeout(revealTimer)
       revealTimer = setTimeout(() => (reveal.value = null), 7000)
     }
@@ -168,7 +199,7 @@ async function giveUp() {
       <PlayerChip v-for="p in s.players.slice(1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" />
     </header>
 
-    <section class="flex flex-1 items-center"><IstanbulMap :districts="s.districts" :players="s.players" :selectable="selectable" :selected="selected" @select="selected = $event" /></section>
+    <section class="flex flex-1 items-center"><IstanbulMap :districts="s.districts" :players="s.players" :selectable="selectable" :selected="selected" :me-id="meId" @select="selected = $event" /></section>
 
     <!-- Tur sonucu -->
     <Transition name="fade">
@@ -230,7 +261,8 @@ async function giveUp() {
       </template>
     </section>
 
-    <footer class="text-center">
+    <footer class="flex items-center justify-center gap-2 text-center">
+      <button class="rounded-xl px-3 py-2 text-xs font-bold text-ink-soft hover:bg-ink/5" :aria-pressed="muted" @click="toggleSound">{{ muted ? '🔇 Ses kapalı' : '🔊 Ses açık' }}</button>
       <button class="rounded-xl px-3 py-2 text-xs font-bold text-ink-soft hover:bg-ink/5" @click="giveUp">Maçtan çekil</button>
     </footer>
 

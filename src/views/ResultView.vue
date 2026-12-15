@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMatchStore } from '@/stores/matchStore'
 import IstanbulMap from '@/components/map/IstanbulMap.vue'
 import PButton from '@/components/ui/PButton.vue'
 import PawnToken from '@/components/ui/PawnToken.vue'
+import { playDefeat, playDraw, playVictory } from '@/audio/sfx'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,6 +24,16 @@ const verdict = computed(() => {
     ? { title: 'Kazandın! 🏆', tone: 'bg-p2' }
     : { title: 'Kaybettin', tone: 'bg-p1' }
 })
+const outcome = computed(() => (!s.value?.result ? null : s.value.result.is_draw ? 'draw' : s.value.result.winner_id === s.value.you.player_id ? 'win' : 'lose'))
+watch(
+  outcome,
+  (o) => {
+    if (o === 'win') playVictory()
+    else if (o === 'lose') playDefeat()
+    else if (o === 'draw') playDraw()
+  },
+  { immediate: true },
+)
 const reason = computed(() => {
   const r = s.value?.result
   if (!r) return ''
@@ -53,7 +64,7 @@ function again() {
 
       <div class="mt-4 flex gap-3">
         <div v-for="p in s.players" :key="p.id" class="flex-1 rounded-2xl bg-surface p-4 text-center shadow-soft">
-          <PawnToken :avatar="p.avatar" :slot-no="p.slot" class="mx-auto mb-1 h-12 w-10" />
+          <PawnToken :avatar="p.avatar" :slot-no="p.slot" class="mx-auto mb-1 h-16 w-12" />
           <p class="truncate text-sm font-extrabold">{{ p.username }}{{ p.id === s.you.player_id ? ' (Sen)' : '' }}</p>
           <p class="text-4xl font-black" :style="{ color: 'var(--color-ink)' }">{{ p.district_count }}</p>
           <p class="mt-1 text-xs font-bold text-ink-soft">ilçe</p>

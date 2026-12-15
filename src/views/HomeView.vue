@@ -68,7 +68,7 @@ function switchUser() {
     <header class="mb-6 flex items-center justify-between">
       <div class="flex items-center gap-3">
         <button class="rounded-2xl bg-surface p-2 shadow-soft transition active:scale-95" aria-label="Piyonunu değiştir" :aria-expanded="picking" @click="picking = !picking">
-          <PawnToken :avatar="player.avatar" :slot-no="1" class="h-12 w-10" />
+          <PawnToken :avatar="player.avatar" :slot-no="1" class="h-14 w-[42px]" />
         </button>
         <div>
           <p class="text-sm font-bold text-ink-soft">Hoş geldin</p>

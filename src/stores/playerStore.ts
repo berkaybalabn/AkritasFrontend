@@ -12,7 +12,7 @@ interface Session {
 function load(): Session | null {
   try {
     const s = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? 'null') as Session | null
-    return s?.token && s.id ? { ...s, avatar: s.avatar ?? 'akrita' } : null
+    return s?.token && s.id ? { ...s, avatar: s.avatar ?? 'yeniceri' } : null
   } catch {
     return null
   }
@@ -22,7 +22,7 @@ export const usePlayerStore = defineStore('player', () => {
   const session = ref<Session | null>(load())
   const isLoggedIn = computed(() => session.value !== null)
   const username = computed(() => session.value?.username ?? '')
-  const avatar = computed(() => session.value?.avatar ?? 'akrita')
+  const avatar = computed(() => session.value?.avatar ?? 'yeniceri')
 
   function persist() {
     localStorage.setItem(TOKEN_KEY, JSON.stringify(session.value))

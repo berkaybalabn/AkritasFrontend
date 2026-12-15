@@ -12,9 +12,11 @@ Vue 3 (`<script setup>`, TypeScript), Vite, Pinia, Vue Router, Tailwind v4 (`src
 ## Mimari
 - `stores/matchStore.ts`: durum + polling (1 sn, `?since=<version>`), sunucu saat farkı (`serverNow`), eylemler. Geri sayımlar sunucu deadline'larından hesaplanır, yerel saate güvenilmez.
 - `stores/playerStore.ts`: misafir oturumu, `localStorage['akritas.session']`. 401 gelirse otomatik girişe döner.
-- `components/map/`: `geometry.ts` ilçe çokgenleri (köşeleri yuvarlatılır), `IstanbulMap.vue` tıklanabilir/seçilebilir ilçeler.
+- `components/map/`: `geoData.ts` (üretilmiş) ilçe yolları + arka plan, `IstanbulMap.vue` tıklanabilir/seçilebilir ilçeler.
 - `components/quiz/QuizModal.vue`: 15 sn geri sayım, çoktan seçmeli ve sayısal tahmin.
 - `views/GameView.vue`: tüm oyun akışı. Fetihte soru otomatik başlar; meydan okumada ve ilçe seçiminde "haritadan seç → onayla".
 - Doğru cevap yalnızca `last_turn.correct_answer` ile tur bittikten sonra gelir.
-- **Harita gerçek sınırlardan üretilir:** `src/components/map/geoData.ts` otomatik üretilmiştir (`scripts/build_map.py`, OpenStreetMap verisi, shapely gerekir). Elle düzenleme; betiği yeniden çalıştır. Veri ODbL: haritada "© OpenStreetMap contributors" atfı kalmalı. Bakırköy, Zeytinburnu'yla birleşik çizilir.
+- **Harita gerçek sınırlardan üretilir:** `src/components/map/geoData.ts` otomatik üretilmiştir (`scripts/build_map.py`, OpenStreetMap verisi, shapely gerekir). Elle düzenleme; betiği yeniden çalıştır. Veri ODbL: haritada "© OpenStreetMap contributors" atfı kalmalı. Bakırköy, Zeytinburnu'yla birleşik çizilir. Betik ayrıca komşu ilçe sınırlarını (`neighbors.json`, aynı Overpass sorgusu) alıp arka planı üretir: komşu ilçe adları, tohumlu rastgele bina/ağaç, tepe, dere, göl. Tepe/dere koordinatları betikteki `HILLS`/`RIVERS`/`LAKE` sabitlerindedir.
 - **Piyonlar:** `data/avatars.ts` (anahtarlar backend `AVATARS` ile aynı), `PawnToken.vue` hem HTML'de hem harita SVG'sinde kullanılır; sahip olunan ilçelerde sahibinin piyonu görünür.
+- **Fetih animasyonu:** `IstanbulMap.vue` ilçe sahibi değişince eski rengin üstüne yeni rengi merkezden dışa yayar (clipPath, ~1.7 sn), harita sarsılır, şok dalgası ve parçacık çıkar, piyon zıplayarak düşer. `prefers-reduced-motion`'da kapalı. `meId` prop'u kazanç/kayıp tonunu belirler.
+- **Ses:** `src/audio/sfx.ts`, harici dosya yok, WebAudio ile sentezlenir. Sessize alma `localStorage` (`akritas.muted`) ve oyun altındaki düğme. Tarayıcı kısıtı yüzünden bağlam ilk dokunuşta açılır (`main.ts`).
