@@ -6,6 +6,8 @@ import { useMatchStore } from '@/stores/matchStore'
 import { ApiError } from '@/api/client'
 import type { Difficulty } from '@/types/api'
 import PButton from '@/components/ui/PButton.vue'
+import PawnToken from '@/components/ui/PawnToken.vue'
+import AvatarPicker from '@/components/ui/AvatarPicker.vue'
 
 const player = usePlayerStore()
 const match = useMatchStore()
@@ -15,6 +17,16 @@ const difficulty = ref<Difficulty>('normal')
 const code = ref('')
 const error = ref('')
 const loading = ref<'bot' | 'room' | 'join' | null>(null)
+const picking = ref(false)
+
+async function chooseAvatar(key: string) {
+  try {
+    await player.setAvatar(key)
+    picking.value = false
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : 'Piyon değiştirilemedi.'
+  }
+}
 
 const levels: { value: Difficulty; label: string }[] = [
   { value: 'easy', label: 'Kolay' },
@@ -54,12 +66,22 @@ function switchUser() {
 <template>
   <main class="mx-auto min-h-dvh max-w-md px-5 py-8">
     <header class="mb-6 flex items-center justify-between">
-      <div>
-        <p class="text-sm font-bold text-ink-soft">Hoş geldin</p>
-        <h1 class="text-2xl font-black">{{ player.username }}</h1>
+      <div class="flex items-center gap-3">
+        <button class="rounded-2xl bg-surface p-2 shadow-soft transition active:scale-95" aria-label="Piyonunu değiştir" :aria-expanded="picking" @click="picking = !picking">
+          <PawnToken :avatar="player.avatar" :slot-no="1" class="h-12 w-10" />
+        </button>
+        <div>
+          <p class="text-sm font-bold text-ink-soft">Hoş geldin</p>
+          <h1 class="text-2xl font-black">{{ player.username }}</h1>
+        </div>
       </div>
       <button class="rounded-xl px-3 py-2 text-sm font-bold text-ink-soft hover:bg-ink/5" @click="switchUser">Adı değiştir</button>
     </header>
+
+    <section v-if="picking" class="mb-4 rounded-card bg-surface p-4 shadow-soft">
+      <p class="mb-2 text-sm font-extrabold">Piyonunu seç</p>
+      <AvatarPicker :model-value="player.avatar" @update:model-value="chooseAvatar" />
+    </section>
 
     <p v-if="error" class="mb-4 rounded-2xl bg-p1/25 px-4 py-3 text-sm font-bold" role="alert">{{ error }}</p>
 

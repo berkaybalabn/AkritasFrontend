@@ -19,6 +19,7 @@ export interface PlayerInfo {
   id: string
   username: string
   is_bot: boolean
+  avatar: string
   slot: 1 | 2
   district_count: number
 }
@@ -105,5 +106,6 @@ export type StateResponse = ({ changed: true } & MatchState) | { changed: false;
 export interface GuestLogin {
   player_id: string
   username: string
+  avatar: string
   session_token: string
 }

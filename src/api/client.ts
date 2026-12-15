@@ -34,7 +34,7 @@ function readToken(): string | null {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   const token = readToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -58,7 +58,9 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
 const m = (id: string) => `/matches/${id}`
 
 export const api = {
-  guestLogin: (username: string) => request<GuestLogin>('POST', '/players/guest/', { username }),
+  guestLogin: (username: string, avatar: string) => request<GuestLogin>('POST', '/players/guest/', { username, avatar }),
+  updateMe: (patch: { username?: string; avatar?: string }) =>
+    request<{ player_id: string; username: string; avatar: string }>('PATCH', '/players/me/', patch),
   createMatch: (mode: Mode, difficulty?: Difficulty) =>
     request<MatchState>('POST', '/matches/', { mode, ...(difficulty ? { difficulty } : {}) }),
   joinMatch: (roomCode: string) => request<MatchState>('POST', `/matches/${encodeURIComponent(roomCode)}/join/`),

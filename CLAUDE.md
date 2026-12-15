@@ -16,3 +16,5 @@ Vue 3 (`<script setup>`, TypeScript), Vite, Pinia, Vue Router, Tailwind v4 (`src
 - `components/quiz/QuizModal.vue`: 15 sn geri sayım, çoktan seçmeli ve sayısal tahmin.
 - `views/GameView.vue`: tüm oyun akışı. Fetihte soru otomatik başlar; meydan okumada ve ilçe seçiminde "haritadan seç → onayla".
 - Doğru cevap yalnızca `last_turn.correct_answer` ile tur bittikten sonra gelir.
+- **Harita gerçek sınırlardan üretilir:** `src/components/map/geoData.ts` otomatik üretilmiştir (`scripts/build_map.py`, OpenStreetMap verisi, shapely gerekir). Elle düzenleme; betiği yeniden çalıştır. Veri ODbL: haritada "© OpenStreetMap contributors" atfı kalmalı. Bakırköy, Zeytinburnu'yla birleşik çizilir.
+- **Piyonlar:** `data/avatars.ts` (anahtarlar backend `AVATARS` ile aynı), `PawnToken.vue` hem HTML'de hem harita SVG'sinde kullanılır; sahip olunan ilçelerde sahibinin piyonu görünür.

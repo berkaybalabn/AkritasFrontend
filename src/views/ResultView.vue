@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useMatchStore } from '@/stores/matchStore'
 import IstanbulMap from '@/components/map/IstanbulMap.vue'
 import PButton from '@/components/ui/PButton.vue'
+import PawnToken from '@/components/ui/PawnToken.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,9 +53,9 @@ function again() {
 
       <div class="mt-4 flex gap-3">
         <div v-for="p in s.players" :key="p.id" class="flex-1 rounded-2xl bg-surface p-4 text-center shadow-soft">
+          <PawnToken :avatar="p.avatar" :slot-no="p.slot" class="mx-auto mb-1 h-12 w-10" />
           <p class="truncate text-sm font-extrabold">{{ p.username }}{{ p.id === s.you.player_id ? ' (Sen)' : '' }}</p>
           <p class="text-4xl font-black" :style="{ color: 'var(--color-ink)' }">{{ p.district_count }}</p>
-          <span class="mx-auto mt-1 block h-1.5 w-10 rounded-full" :style="{ background: p.slot === 1 ? 'var(--color-p1)' : 'var(--color-p2)' }" />
           <p class="mt-1 text-xs font-bold text-ink-soft">ilçe</p>
         </div>
       </div>

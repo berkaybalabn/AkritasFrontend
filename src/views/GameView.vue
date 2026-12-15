@@ -46,7 +46,6 @@ const clock = computed(() => {
 const stepRemaining = computed(() => (s.value ? match.remainingSeconds(s.value.step_deadline) : 0))
 
 // ---- durum türevleri
-const phaseLabel = computed(() => (s.value?.phase === 'challenge' ? 'Meydan Okuma' : 'Fetih'))
 const turn = computed(() => s.value?.active_turn ?? null)
 const pending = computed(() => s.value?.pending_selection ?? null)
 const iAmInTurn = computed(() => !!turn.value && [turn.value.attacker_id, turn.value.defender_id].includes(meId.value))
@@ -160,11 +159,11 @@ async function giveUp() {
   <main v-if="s" class="mx-auto flex min-h-dvh max-w-2xl flex-col gap-3 px-3 py-3 sm:px-5">
     <div v-if="match.error" class="rounded-2xl bg-p1/30 px-4 py-2 text-center text-sm font-bold" role="alert">{{ match.error }}</div>
 
-    <header class="flex items-center gap-2">
+    <header class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
       <PlayerChip v-for="p in s.players.slice(0, 1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" />
-      <div class="shrink-0 text-center leading-none">
+      <div class="order-first w-full shrink-0 px-1 text-center leading-none sm:order-none sm:w-auto">
         <div class="text-2xl font-black tabular-nums" :class="matchRemaining <= 30 ? 'text-p1' : ''" aria-label="Kalan süre">{{ clock }}</div>
-        <div class="mt-1 text-[10px] font-extrabold uppercase tracking-wider text-ink-soft">{{ phaseLabel }}</div>
+        <div class="mt-1 text-[10px] font-extrabold uppercase tracking-wider text-ink-soft">Akritas</div>
       </div>
       <PlayerChip v-for="p in s.players.slice(1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" />
     </header>
