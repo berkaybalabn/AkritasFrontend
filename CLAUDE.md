@@ -20,3 +20,7 @@ Vue 3 (`<script setup>`, TypeScript), Vite, Pinia, Vue Router, Tailwind v4 (`src
 - **Piyonlar:** `data/avatars.ts` (anahtarlar backend `AVATARS` ile aynı), `PawnToken.vue` hem HTML'de hem harita SVG'sinde kullanılır; sahip olunan ilçelerde sahibinin piyonu görünür.
 - **Fetih animasyonu:** `IstanbulMap.vue` ilçe sahibi değişince eski rengin üstüne yeni rengi merkezden dışa yayar (clipPath, ~1.7 sn), harita sarsılır, şok dalgası ve parçacık çıkar, piyon zıplayarak düşer. `prefers-reduced-motion`'da kapalı. `meId` prop'u kazanç/kayıp tonunu belirler.
 - **Ses:** `src/audio/sfx.ts`, harici dosya yok, WebAudio ile sentezlenir. Sessize alma `localStorage` (`akritas.muted`) ve oyun altındaki düğme. Tarayıcı kısıtı yüzünden bağlam ilk dokunuşta açılır (`main.ts`).
+- **Soru ekranı:** `QuizModal.vue` tam ekran; tahminde ekran içi tuş takımı (klavye de çalışır). Tur bitince katılımcıya ~3.8 sn aynı ekranda doğru cevap yeşil, yanlış verilenler kırmızı gösterilir (`last_turn`'den). Katılımcı olmayan alttaki sonuç kartını görür.
+- **İlçe seçimi tek dokunuş:** `GameView.onPick` onay sormadan meydan okuma/fetih/devri yapar.
+- **Logo:** `public/logo.jpg`, `favicon.png`, `icon-192.png` (kaynak: kullanıcının verdiği kule logosu).
+

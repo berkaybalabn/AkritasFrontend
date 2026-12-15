@@ -6,7 +6,6 @@ import type { Answer, DistrictCode, PublicQuestion, RevealedTurn } from '@/types
 import IstanbulMap from '@/components/map/IstanbulMap.vue'
 import QuizModal from '@/components/quiz/QuizModal.vue'
 import PlayerChip from '@/components/ui/PlayerChip.vue'
-import PButton from '@/components/ui/PButton.vue'
 import TimerBar from '@/components/ui/TimerBar.vue'
 import { CATEGORY_META } from '@/components/ui/categories'
 import { isMuted, playCapture, playCorrect, playLoss, playWrong, setMuted } from '@/audio/sfx'
@@ -66,16 +65,17 @@ const selectable = computed<DistrictCode[]>(() => {
   return []
 })
 const selected = ref<DistrictCode | null>(null)
-watch(selectable, (now) => {
-  if (!selected.value || !now.includes(selected.value)) selected.value = null
-})
 
-async function confirm() {
-  const code = selected.value
-  if (!code || !s.value) return
+/** İlçeye dokunmak yeterli: ayrıca onay sorulmaz. */
+async function onPick(code: DistrictCode) {
+  if (!s.value || match.busy || !selectable.value.includes(code)) return
+  selected.value = code
   const ok = s.value.step === 'idle' ? await match.startTurn(code) : pending.value?.kind === 'claim' ? await match.claim(code) : await match.forfeit(code)
-  if (ok) selected.value = null
+  if (!ok) selected.value = null
 }
+watch(selectable, (now) => {
+  if (!now.length) selected.value = null
+})
 
 // ---- Fetih aşamasında soru otomatik başlar (kısa bir nefes payıyla)
 let autoStartTimer: ReturnType<typeof setTimeout> | undefined
@@ -117,6 +117,7 @@ function toggleSound() {
 
 // ---- Tur sonucu kartı
 const reveal = ref<RevealedTurn | null>(null)
+const quizReveal = ref<RevealedTurn | null>(null)
 let revealTimer: ReturnType<typeof setTimeout> | undefined
 let seenTurn: string | null | undefined
 watch(
@@ -133,9 +134,15 @@ watch(
       if (lt.attacker_id === meId.value || lt.defender_id === meId.value) {
         ;(lt.attacker_won === (lt.attacker_id === meId.value) ? playCorrect : playWrong)()
       }
-      reveal.value = lt
       clearTimeout(revealTimer)
-      revealTimer = setTimeout(() => (reveal.value = null), 7000)
+      if (lt.attacker_id === meId.value || lt.defender_id === meId.value) {
+        // Katılımcıya cevaplar soru ekranında (yeşil/kırmızı) gösterilir
+        quizReveal.value = lt
+        revealTimer = setTimeout(() => (quizReveal.value = null), 3800)
+      } else {
+        reveal.value = lt
+        revealTimer = setTimeout(() => (reveal.value = null), 7000)
+      }
     }
   },
   { immediate: true },
@@ -170,7 +177,7 @@ const revealView = computed(() => {
 
 // ---- Soru modalı
 const quizContext = computed(() => {
-  const t = turn.value
+  const t = quizReveal.value ?? turn.value
   if (!t) return ''
   if (!t.defender_id) return 'Boş ilçe için'
   const place = nameOf(t.target_district_code)
@@ -199,7 +206,7 @@ async function giveUp() {
       <PlayerChip v-for="p in s.players.slice(1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" />
     </header>
 
-    <section class="flex flex-1 items-center"><IstanbulMap :districts="s.districts" :players="s.players" :selectable="selectable" :selected="selected" :me-id="meId" @select="selected = $event" /></section>
+    <section class="flex flex-1 items-center"><IstanbulMap :districts="s.districts" :players="s.players" :selectable="selectable" :selected="selected" :me-id="meId" @select="onPick" /></section>
 
     <!-- Tur sonucu -->
     <Transition name="fade">
@@ -220,7 +227,6 @@ async function giveUp() {
     <section class="rounded-card bg-surface p-4 shadow-soft" aria-live="polite">
       <template v-if="s.step === 'idle' && s.is_my_turn && s.phase === 'conquest'">
         <p class="font-extrabold">Sıra sende! Soru geliyor…</p>
-        <PButton class="mt-3" block :loading="match.busy" @click="match.startTurn()">Soruyu başlat</PButton>
       </template>
 
       <template v-else-if="s.step === 'idle' && s.is_my_turn">
@@ -228,9 +234,7 @@ async function giveUp() {
           <p class="font-extrabold">Meydan okumak için rakip bir ilçe seç</p>
           <span class="text-sm font-black tabular-nums text-ink-soft">{{ Math.ceil(stepRemaining) }}</span>
         </div>
-        <PButton class="mt-3" block variant="p1" :disabled="!selected" :loading="match.busy" @click="confirm">
-          {{ selected ? `${nameOf(selected)} ilçesine meydan oku` : 'Haritadan bir ilçe seç' }}
-        </PButton>
+        <p class="mt-1 text-sm font-semibold text-ink-soft">Dokunduğun ilçe için soru hemen gelir.</p>
       </template>
 
       <template v-else-if="s.step === 'selecting' && iPick">
@@ -238,9 +242,7 @@ async function giveUp() {
           <p class="font-extrabold">{{ pending?.kind === 'claim' ? 'Doğru bildin! Fethedeceğin boş ilçeyi seç' : 'Bilemedin. Rakibe devredeceğin ilçeni seç' }}</p>
           <span class="text-sm font-black tabular-nums text-ink-soft">{{ Math.ceil(match.remainingSeconds(pending?.deadline)) }}</span>
         </div>
-        <PButton class="mt-3" block :variant="pending?.kind === 'claim' ? 'p2' : 'p1'" :disabled="!selected" :loading="match.busy" @click="confirm">
-          {{ selected ? (pending?.kind === 'claim' ? `${nameOf(selected)} ilçesini al` : `${nameOf(selected)} ilçesini devret`) : 'Haritadan bir ilçe seç' }}
-        </PButton>
+        <p class="mt-1 text-sm font-semibold text-ink-soft">Haritada bir ilçeye dokun.</p>
       </template>
 
       <template v-else-if="s.step === 'selecting'">
@@ -266,7 +268,7 @@ async function giveUp() {
       <button class="rounded-xl px-3 py-2 text-xs font-bold text-ink-soft hover:bg-ink/5" @click="giveUp">Maçtan çekil</button>
     </footer>
 
-    <QuizModal v-if="turn && iAmInTurn" :turn="turn" :remaining="quizRemaining" :busy="match.busy" :context="quizContext" @answer="onAnswer" />
+    <QuizModal v-if="quizReveal || (turn && iAmInTurn)" :turn="quizReveal ? null : turn" :reveal="quizReveal" :me-id="meId" :opp-name="oppName" :remaining="quizRemaining" :busy="match.busy" :context="quizContext" @answer="onAnswer" />
   </main>
   <p v-else class="mt-32 text-center font-bold text-ink-soft" role="status">Maç yükleniyor…</p>
 </template>

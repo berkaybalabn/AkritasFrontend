@@ -38,7 +38,7 @@ async function submit() {
 <template>
   <main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-10">
     <div class="mb-8 text-center">
-      <div class="mx-auto mb-5 grid size-20 place-items-center rounded-[1.6rem] bg-p1 text-5xl font-black text-white shadow-soft">A</div>
+      <img src="/logo.jpg" alt="Akritas" class="mx-auto mb-5 size-28 rounded-[1.8rem] shadow-soft" />
       <h1 class="text-4xl font-black tracking-tight">Akritas</h1>
       <p class="mt-2 font-semibold text-ink-soft">İstanbul'un 7 ilçesini bilgiyle fethet.</p>
     </div>
