@@ -26,4 +26,4 @@ Vue 3 (`<script setup>`, TypeScript), Vite, Pinia, Vue Router, Tailwind v4 (`src
 - **Renkler karaktere göre:** `data/avatars.ts` `AVATAR_COLORS`; piyon gövdesi, ele geçirilen ilçeler ve skor rozeti bu renkte. `playerColors()` aynı karakter seçildiyse ikinci oyuncuya yedek renk verir. Backend'de renk yok, tamamen frontend.
 - **Düello animasyonu:** ilçe bir rakipten alınınca (`IstanbulMap.vue`, `loserId` dolu) galip piyon en yakın kendi ilçesinden koşar, çarpışmada yenilen piyon savrulur, sonra renk yayılır; ses: `playClash` + fetih/kayıp sesi.
 - **Maç sonu:** süre dolduğunda başlamış tur/seçim tamamlanır ("Son hamle"); sonuç ekranı son hamleyi göstermek için ~4 sn gecikmeli açılır.
-
+- **Animasyon süreleri** `IstanbulMap.vue` başındaki sabitlerde (koşu 1.1 sn, çarpışma 0.45, yayılma 2.4, oturma 0.4; fetihte yalnızca yayılma). Bot başlama gecikmesi (`bot.py` `think_delay`) animasyon bitsin diye 4–6 sn.

@@ -37,8 +37,13 @@ function pick(code: DistrictCode) {
 
 // ------------------------------------------------------------------ fetih / düello animasyonu
 const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-const CHARGE_MS = 700 // saldıran piyon hedefe koşar
-const SWEEP_MS = 1700 // renk, ilçenin merkezinden dışa doğru yavaşça yayılır
+// Aşamalar: koşu (1.1 sn) → çarpışma (0.45 sn) → renk yayılması (2.4 sn) → oturma (0.4 sn). Fetihte yalnızca yayılma.
+const CHARGE_MS = 1100 // saldıran piyon hedefe koşar
+const CLASH_MS = 450 // çarpışma ile renk yayılmasının başlaması arası
+const KNOCK_MS = 1000 // yenilen piyonun savrulması
+const SWEEP_MS = 2400 // renk, ilçenin merkezinden dışa doğru yavaşça yayılır
+const POP_AT_MS = 1500 // yayılma sırasında piyonun zıplayarak düşmesi
+const SETTLE_MS = 400
 
 interface Anim {
   code: DistrictCode
@@ -97,7 +102,7 @@ watch(
           const loserId = prevOwners[code] ?? null
           const duel = loserId !== null
           const impact = duel ? CHARGE_MS : 0
-          const sweepAt = duel ? impact + 250 : 0
+          const sweepAt = duel ? impact + CLASH_MS : 0
           anims.value = [
             ...anims.value.filter((a) => a.code !== code),
             {
@@ -111,7 +116,7 @@ watch(
               origin: originFor(winnerId, code, cur),
               impact,
               sweepAt,
-              total: sweepAt + SWEEP_MS + 200,
+              total: sweepAt + SWEEP_MS + SETTLE_MS,
             },
           ]
         }
@@ -175,7 +180,7 @@ function particles(a: Anim) {
 /** Normal fetihte piyon renk yayılırken zıplayarak düşer; düelloda galip piyon zaten yerindedir. */
 function pawnTransform(a: Anim, x: number, y: number) {
   if (a.loserId) return undefined
-  const sc = backOut(clamp01((elapsed(a) - 900) / 650))
+  const sc = backOut(clamp01((elapsed(a) - POP_AT_MS) / 650))
   return `translate(${x} ${y}) scale(${Math.max(0.001, sc).toFixed(3)}) translate(${-x} ${-y})`
 }
 /** Haritada o an görünen piyon sahibi: düelloda çarpışmaya kadar yenilen oyuncu. */
@@ -202,7 +207,7 @@ function charger(a: Anim) {
 }
 function knocked(a: Anim) {
   const e = sinceImpact(a)
-  const p = clamp01(e / 700)
+  const p = clamp01(e / KNOCK_MS)
   const [tx, ty] = topLeft(center(a.code))
   const dx = center(a.code)[0] - a.origin[0]
   const dy = center(a.code)[1] - a.origin[1]
@@ -224,7 +229,7 @@ function burst(a: Anim) {
   })
 }
 const inCharge = (a: Anim) => !!a.loserId && elapsed(a) < a.impact
-const inKnock = (a: Anim) => !!a.loserId && sinceImpact(a) >= 0 && sinceImpact(a) < 700
+const inKnock = (a: Anim) => !!a.loserId && sinceImpact(a) >= 0 && sinceImpact(a) < KNOCK_MS
 
 /** Tüm harita çarpışma anında sarsılır (kaybeden taraf için daha sert). */
 const shake = computed(() => {

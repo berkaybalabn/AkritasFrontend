@@ -40,7 +40,7 @@ watch(
       // Son hamlenin (ilçe değişimi, düello) görülebilmesi için sonuç ekranı biraz gecikmeli açılır
       const natural = s.value?.result?.reason === 'time_up' || s.value?.result?.reason === 'all_conquered'
       clearTimeout(resultTimer)
-      resultTimer = setTimeout(() => void router.replace({ name: 'result', params: { id } }), natural ? 4200 : 0)
+      resultTimer = setTimeout(() => void router.replace({ name: 'result', params: { id } }), natural ? 5200 : 0)
     }
     else if (status === 'cancelled') void router.replace({ name: 'home' })
   },
@@ -95,7 +95,7 @@ watch(
   shouldAutoStart,
   (on) => {
     clearTimeout(autoStartTimer)
-    if (on) autoStartTimer = setTimeout(() => shouldAutoStart.value && void match.startTurn(), 1200)
+    if (on) autoStartTimer = setTimeout(() => shouldAutoStart.value && void match.startTurn(), 3200) // önceki fethin animasyonu bitsin
   },
   { immediate: true },
 )
@@ -118,7 +118,7 @@ watch(
         }
       }
       // Meydan okumada önce piyonlar çarpışır, sonra fetih sesi gelir (haritadaki animasyonla eşzamanlı)
-      const delay = duel ? 700 : 0
+      const delay = duel ? 1100 : 0
       if (duel) playClash()
       if (gained) setTimeout(playCapture, delay)
       else if (lost) setTimeout(playLoss, delay)
