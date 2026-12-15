@@ -42,6 +42,7 @@ const reason = computed(() => {
   const won = r.winner_id === s.value?.you.player_id
   return {
     time_up: 'Süre doldu, ilçe sayıları karşılaştırıldı.',
+    capital_conquered: won ? 'Başkenti fethettin: tam zafer!' : 'Başkentin düştü: tüm sur kapıların yıkıldı.',
     all_conquered: won ? 'Rakibin tüm ilçelerini fethettin.' : 'Tüm ilçelerin fethedildi.',
     forfeit: won ? 'Rakip maçtan çekildi.' : 'Maçtan çekildin.',
     disconnect: won ? 'Rakibin bağlantısı koptu.' : 'Bağlantın koptuğu için maç sona erdi.',

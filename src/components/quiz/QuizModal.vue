@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { ActiveTurn, Answer, RevealedTurn } from '@/types/api'
 import TimerBar from '@/components/ui/TimerBar.vue'
-import { CATEGORY_META } from '@/components/ui/categories'
+import { categoryMeta } from '@/components/ui/categories'
 
 /**
  * Tam ekran soru. Cevap verilirken yalnızca kendi seçimin görünür; tur bitince
@@ -16,11 +16,12 @@ const props = defineProps<{
   remaining: number
   busy: boolean
   context: string
+  total: number
 }>()
 const emit = defineEmits<{ answer: [Answer] }>()
 
 const q = computed(() => (props.reveal ?? props.turn)!.question)
-const meta = computed(() => CATEGORY_META[q.value.category])
+const meta = computed(() => categoryMeta(q.value.category))
 const picked = ref<number | null>(null)
 const digits = ref('')
 const submitted = computed(() => !!props.turn?.you_answered || (picked.value !== null && !props.reveal))
@@ -127,10 +128,10 @@ const guessRows = computed(() => {
       <div class="flex items-center justify-between gap-3">
         <span class="rounded-full px-3.5 py-1.5 text-sm font-extrabold text-ink" :style="{ background: meta.color }">{{ meta.label }}</span>
         <span class="min-w-0 flex-1 truncate text-center text-xs font-bold text-ink-soft">{{ context }}</span>
-        <span v-if="!reveal" class="w-10 text-right text-2xl font-black tabular-nums" :class="remaining <= 5 ? 'text-p1' : ''">{{ Math.min(15, Math.ceil(remaining)) }}</span>
+        <span v-if="!reveal" class="w-10 text-right text-2xl font-black tabular-nums" :class="remaining <= 5 ? 'text-p1' : ''">{{ Math.min(total, Math.ceil(remaining)) }}</span>
         <span v-else class="w-10" />
       </div>
-      <TimerBar v-if="!reveal" class="mt-3" :remaining="remaining" :total="15" />
+      <TimerBar v-if="!reveal" class="mt-3" :remaining="remaining" :total="total" />
       <div v-else class="mt-3 h-3" />
 
       <!-- soru kartı -->

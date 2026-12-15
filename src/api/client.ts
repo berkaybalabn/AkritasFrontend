@@ -1,4 +1,6 @@
 import type {
+  AbilityPayload,
+  GateCode,
   Answer,
   Difficulty,
   DistrictCode,
@@ -66,7 +68,7 @@ export const api = {
   joinMatch: (roomCode: string) => request<MatchState>('POST', `/matches/${encodeURIComponent(roomCode)}/join/`),
   getState: (id: string, since?: number) =>
     request<StateResponse>('GET', `${m(id)}/state/${since !== undefined ? `?since=${since}` : ''}`),
-  startTurn: (id: string, target?: DistrictCode) =>
+  startTurn: (id: string, target?: DistrictCode | GateCode) =>
     request<MatchState>('POST', `${m(id)}/turns/start/`, target ? { target_district_code: target } : {}),
   answer: (id: string, turnId: string, answer: Answer) =>
     request<MatchState>('POST', `${m(id)}/turns/${turnId}/answer/`, answer),
@@ -74,5 +76,6 @@ export const api = {
     request<MatchState>('POST', `${m(id)}/districts/claim/`, { district_code: code }),
   forfeit: (id: string, code: DistrictCode) =>
     request<MatchState>('POST', `${m(id)}/districts/forfeit/`, { district_code: code }),
+  activateAbility: (id: string, payload: AbilityPayload) => request<MatchState>('POST', `${m(id)}/abilities/activate/`, payload),
   leave: (id: string) => request<MatchState>('POST', `${m(id)}/leave/`),
 }

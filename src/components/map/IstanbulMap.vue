@@ -13,6 +13,8 @@ const props = defineProps<{
   selected?: DistrictCode | null
   /** Bakan oyuncu: fetih/kayıp animasyonlarının tonunu belirler */
   meId?: string
+  /** Kilit rozetinin geçerliliği için maçtaki tur sayısı */
+  turnCount?: number
 }>()
 const emit = defineEmits<{ select: [code: DistrictCode] }>()
 
@@ -304,6 +306,13 @@ const ringColor = (a: Anim) => (a.tone === 'gain' ? '#F4B942' : a.tone === 'loss
           <PawnToken :avatar="shownOwner(code)!.avatar" :color="colors[shownOwner(code)!.id]" :x="DISTRICT_GEO[code].label[0] - 18" :y="DISTRICT_GEO[code].label[1] - 50" :width="36" :height="48" />
         </g>
         <text :x="DISTRICT_GEO[code].label[0]" :y="DISTRICT_GEO[code].label[1] + (shownOwner(code) ? 16 : 6)" text-anchor="middle" class="label">{{ byCode[code]?.name }}</text>
+        <g v-if="byCode[code]?.fortified" :transform="`translate(${DISTRICT_GEO[code].label[0] + 14} ${DISTRICT_GEO[code].label[1] - 50})`">
+          <path d="M0 0h14v9q0 6-7 9q-7-3-7-9z" fill="#F4B942" stroke="#2b2d42" stroke-width="1.6" />
+        </g>
+        <g v-if="byCode[code]?.locked_until_turn && byCode[code]!.locked_until_turn! >= (turnCount ?? 0) + 1" :transform="`translate(${DISTRICT_GEO[code].label[0] - 28} ${DISTRICT_GEO[code].label[1] - 50})`">
+          <rect x="0" y="6" width="14" height="10" rx="2" fill="#8D99AE" stroke="#2b2d42" stroke-width="1.6" />
+          <path d="M3 6V4a4 4 0 0 1 8 0v2" fill="none" stroke="#2b2d42" stroke-width="1.6" />
+        </g>
       </g>
 
       <!-- Düello: saldıran piyon koşar, çarpışınca yenilen piyon savrulur -->

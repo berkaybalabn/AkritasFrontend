@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { api, ApiError } from '@/api/client'
-import type { Answer, Difficulty, DistrictCode, MatchState, Mode } from '@/types/api'
+import type { AbilityPayload, Answer, Difficulty, DistrictCode, GateCode, MatchState, Mode } from '@/types/api'
 
 const POLL_MS = 1000
 
@@ -126,8 +126,9 @@ export const useMatchStore = defineStore('match', () => {
     return s
   }
 
-  const startTurn = (target?: DistrictCode) => act((id) => api.startTurn(id, target))
+  const startTurn = (target?: DistrictCode | GateCode) => act((id) => api.startTurn(id, target))
   const submitAnswer = (turnId: string, answer: Answer) => act((id) => api.answer(id, turnId, answer))
+  const activateAbility = (payload: AbilityPayload) => act((id) => api.activateAbility(id, payload))
   const claim = (code: DistrictCode) => act((id) => api.claim(id, code))
   const forfeit = (code: DistrictCode) => act((id) => api.forfeit(id, code))
   const leave = () => act((id) => api.leave(id))
@@ -141,6 +142,6 @@ export const useMatchStore = defineStore('match', () => {
 
   return {
     state, busy, error, fatal, serverNow, players, me, opponent,
-    remainingSeconds, attach, detach, create, join, startTurn, submitAnswer, claim, forfeit, leave, reset,
+    remainingSeconds, attach, detach, create, join, startTurn, submitAnswer, activateAbility, claim, forfeit, leave, reset,
   }
 })

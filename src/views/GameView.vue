@@ -2,14 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMatchStore } from '@/stores/matchStore'
-import type { Answer, DistrictCode, PublicQuestion, RevealedTurn } from '@/types/api'
+import type { AbilityPayload, Answer, DistrictCode, GateCode, PublicQuestion, RevealedTurn } from '@/types/api'
 import IstanbulMap from '@/components/map/IstanbulMap.vue'
 import QuizModal from '@/components/quiz/QuizModal.vue'
 import PlayerChip from '@/components/ui/PlayerChip.vue'
 import TimerBar from '@/components/ui/TimerBar.vue'
-import { CATEGORY_META } from '@/components/ui/categories'
+import { categoryMeta } from '@/components/ui/categories'
 import { playerColors } from '@/data/avatars'
-import { isMuted, playCapture, playClash, playCorrect, playLoss, playWrong, setMuted } from '@/audio/sfx'
+import { ABILITY_NAMES } from '@/data/abilities'
+import AbilitySheet from '@/components/game/AbilitySheet.vue'
+import GateStrip from '@/components/game/GateStrip.vue'
+import { isMuted, playCapture, playClash, playBreach, playCorrect, playLoss, playWrong, setMuted } from '@/audio/sfx'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,6 +25,7 @@ onBeforeUnmount(() => {
   clearTimeout(autoStartTimer)
   clearTimeout(revealTimer)
   clearTimeout(resultTimer)
+  clearTimeout(toastTimer)
 })
 
 const s = computed(() => match.state)
@@ -68,9 +72,10 @@ const selectable = computed<DistrictCode[]>(() => {
   const st = s.value
   if (!st || st.status !== 'in_progress') return []
   const owned = (pid: string | undefined) => st.districts.filter((d) => d.owner_id === pid).map((d) => d.code)
-  if (st.step === 'idle' && st.is_my_turn && st.phase === 'challenge') return owned(match.opponent?.id)
+  if (st.step === 'idle' && st.is_my_turn && st.phase === 'challenge') return st.attackable
   if (st.step === 'selecting' && iPick.value) {
     if (pending.value?.kind === 'claim') return st.districts.filter((d) => d.owner_id === null).map((d) => d.code)
+    if (pending.value?.kind === 'retake') return owned(match.opponent?.id)
     return owned(meId.value)
   }
   return []
@@ -81,7 +86,8 @@ const selected = ref<DistrictCode | null>(null)
 async function onPick(code: DistrictCode) {
   if (!s.value || match.busy || !selectable.value.includes(code)) return
   selected.value = code
-  const ok = s.value.step === 'idle' ? await match.startTurn(code) : pending.value?.kind === 'claim' ? await match.claim(code) : await match.forfeit(code)
+  const kind = pending.value?.kind
+  const ok = s.value.step === 'idle' ? await match.startTurn(code) : kind === 'claim' || kind === 'retake' ? await match.claim(code) : await match.forfeit(code)
   if (!ok) selected.value = null
 }
 watch(selectable, (now) => {
@@ -90,7 +96,24 @@ watch(selectable, (now) => {
 
 // ---- Fetih aşamasında soru otomatik başlar (kısa bir nefes payıyla)
 let autoStartTimer: ReturnType<typeof setTimeout> | undefined
-const shouldAutoStart = computed(() => s.value?.status === 'in_progress' && s.value.step === 'idle' && s.value.is_my_turn && s.value.phase === 'conquest')
+const inSiege = computed(() => s.value?.phase === 'capital_siege')
+const siegeGates = computed(() => {
+  const sg = s.value?.siege
+  const row = s.value?.gates.find((x) => x.defender_id === sg?.defender_id)
+  return row?.gates ?? []
+})
+const nextGate = computed<GateCode | null>(() => siegeGates.value.find((x) => !x.is_breached)?.code ?? null)
+const lagimciArmed = computed(() => s.value?.effects.armed_by === meId.value && s.value?.effects.armed_ability === 'lagimci')
+const shouldAutoStart = computed(
+  () =>
+    s.value?.status === 'in_progress' &&
+    s.value.step === 'idle' &&
+    s.value.is_my_turn &&
+    (s.value.phase === 'conquest' || (s.value.phase === 'capital_siege' && !lagimciArmed.value)),
+)
+function pickGate(code: GateCode) {
+  if (lagimciArmed.value && s.value?.step === 'idle' && s.value.is_my_turn) void match.startTurn(code)
+}
 watch(
   shouldAutoStart,
   (on) => {
@@ -127,6 +150,53 @@ watch(
   },
   { immediate: true },
 )
+// ---- Yetenek kullanımı bildirimi + kuşatma kapısı yıkımı
+const toast = ref<string | null>(null)
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+function showToast(text: string) {
+  toast.value = text
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (toast.value = null), 3500)
+}
+const usedFlags = new Map<string, boolean>()
+watch(
+  () => s.value?.players,
+  (ps) => {
+    for (const p of ps ?? []) {
+      const was = usedFlags.get(p.id)
+      if (was === false && p.ability_used && p.ability) showToast(`${p.id === meId.value ? 'Sen' : p.username}: ${ABILITY_NAMES[p.ability]}!`)
+      usedFlags.set(p.id, p.ability_used)
+    }
+  },
+  { immediate: true },
+)
+let prevBreached = -1
+watch(
+  () => siegeGates.value.filter((x) => x.is_breached).length,
+  (n) => {
+    if (prevBreached >= 0 && n > prevBreached) playBreach()
+    prevBreached = n
+  },
+  { immediate: true },
+)
+const banners = computed(() => {
+  const st = s.value
+  if (!st || st.status !== 'in_progress') return []
+  const out: string[] = []
+  if (st.effects.mehter_target === meId.value) out.push('Hücum Marşı! Sıradaki turunda süren 9 sn ve kategori gizli.')
+  if (st.effects.armed_by && st.effects.armed_by !== meId.value && st.effects.armed_ability) out.push(`${oppName.value}, ${ABILITY_NAMES[st.effects.armed_ability]} yeteneğini hazırladı.`)
+  if (st.effects.akinci_chain === meId.value && st.step === 'idle') out.push('Yıldırım Baskını: ikinci saldırını seç! Yanılırsan 2 ilçe kaybedersin.')
+  return out
+})
+
+// ---- Yetenek paneli
+const abilityOpen = ref(false)
+const ability = computed(() => s.value?.ability ?? null)
+const penaltyAbility = computed(() => !!ability.value?.usable && ['sipahi', 'kazasker'].includes(ability.value.key))
+async function useAbility(payload: AbilityPayload) {
+  if (await match.activateAbility(payload)) abilityOpen.value = false
+}
+
 const muted = ref(isMuted())
 function toggleSound() {
   muted.value = !muted.value
@@ -177,7 +247,10 @@ const revealView = computed(() => {
   const attacker = playerName(r.attacker_id)
   const challenge = r.defender_id !== null
   const won = r.attacker_won
-  const headline = challenge
+  const gate = r.target_gate_code ? siegeGates.value.find((x) => x.code === r.target_gate_code)?.name : null
+  const headline = gate
+    ? won ? `${attacker} ${gate} kapısını yıktı` : `${attacker} kapıyı yıkamadı, kuşatma kırıldı`
+    : challenge
     ? won ? `${attacker} ${nameOf(r.target_district_code)} ilçesini fethetti` : `${attacker} bilemedi, ilçe devrediliyor`
     : won ? `${attacker} doğru bildi` : `${attacker} bilemedi`
   const mine = r.attacker_id === meId.value ? r.attacker_answer : r.defender_answer
@@ -186,7 +259,7 @@ const revealView = computed(() => {
   return {
     headline,
     good: won === (r.attacker_id === meId.value),
-    category: CATEGORY_META[r.question.category],
+    category: categoryMeta(r.question.category),
     correct: fmtAnswer(r.question, r.correct_answer),
     mine: iAnswered ? fmtAnswer(r.question, mine) : null,
     theirs: iAnswered && challenge ? fmtAnswer(r.question, theirs) : r.attacker_id !== meId.value ? fmtAnswer(r.question, r.attacker_answer) : null,
@@ -197,10 +270,13 @@ const revealView = computed(() => {
 const quizContext = computed(() => {
   const t = quizReveal.value ?? turn.value
   if (!t) return ''
+  if ('duel' in t && t.duel) return 'Kazasker düellosu: en yakın tahmin kazanır'
+  if (inSiege.value && !t.defender_id) return t.attacker_id === meId.value ? 'Sur kapısına saldırıyorsun' : 'Başkent kuşatılıyor'
   if (!t.defender_id) return 'Boş ilçe için'
-  const place = nameOf(t.target_district_code)
+  const place = nameOf(t.target_district_code) + ('stages' in t && t.stages > 1 ? ` (tahkimatlı: soru ${t.stage}/${t.stages})` : '')
   return t.attacker_id === meId.value ? `${place} için meydan okuyorsun` : `${playerName(t.attacker_id)} ${place} ilçeni alıyor`
 })
+const quizTotal = computed(() => turn.value?.time_limit_seconds ?? 15)
 const quizRemaining = computed(() => (turn.value ? match.remainingSeconds(turn.value.deadline) : 0))
 
 function onAnswer(a: Answer) {
@@ -224,7 +300,11 @@ async function giveUp() {
       <PlayerChip v-for="p in s.players.slice(1)" :key="p.id" :player="p" :active="s.current_turn_player_id === p.id" :is-you="p.id === meId" :color="colors[p.id] ?? '#8D99AE'" />
     </header>
 
-    <section class="flex flex-1 items-center"><IstanbulMap :districts="s.districts" :players="s.players" :selectable="selectable" :selected="selected" :me-id="meId" @select="onPick" /></section>
+    <section class="flex flex-1 items-center"><IstanbulMap :districts="s.districts" :players="s.players" :selectable="selectable" :selected="selected" :me-id="meId" :turn-count="s.turn_count" @select="onPick" /></section>
+
+    <GateStrip v-if="inSiege && s.siege" :gates="siegeGates" :defender-name="playerName(s.siege.defender_id)" :pickable="lagimciArmed" :next="nextGate" @pick="pickGate" />
+
+    <div v-for="b in banners" :key="b" class="rounded-2xl bg-cat-closest/70 px-4 py-2 text-center text-sm font-extrabold">{{ b }}</div>
 
     <!-- Tur sonucu -->
     <Transition name="fade">
@@ -247,9 +327,13 @@ async function giveUp() {
         <p class="font-extrabold">Sıra sende! Soru geliyor…</p>
       </template>
 
+      <template v-else-if="s.step === 'idle' && s.is_my_turn && inSiege">
+        <p class="font-extrabold">{{ lagimciArmed ? 'Sur Altı Tüneli: yıkmak istediğin kapıya dokun' : 'Başkent kuşatması başlıyor, kapıya saldırı!' }}</p>
+      </template>
+
       <template v-else-if="s.step === 'idle' && s.is_my_turn">
         <div class="flex items-center justify-between gap-3">
-          <p class="font-extrabold">Meydan okumak için rakip bir ilçe seç</p>
+          <p class="font-extrabold">Meydan okumak için komşu bir rakip ilçeye dokun</p>
           <span class="text-sm font-black tabular-nums text-ink-soft">{{ Math.ceil(stepRemaining) }}</span>
         </div>
         <p class="mt-1 text-sm font-semibold text-ink-soft">Dokunduğun ilçe için soru hemen gelir.</p>
@@ -257,7 +341,7 @@ async function giveUp() {
 
       <template v-else-if="s.step === 'selecting' && iPick">
         <div class="flex items-center justify-between gap-3">
-          <p class="font-extrabold">{{ pending?.kind === 'claim' ? 'Doğru bildin! Fethedeceğin boş ilçeyi seç' : 'Bilemedin. Rakibe devredeceğin ilçeni seç' }}</p>
+          <p class="font-extrabold">{{ pending?.kind === 'claim' ? 'Doğru bildin! Fethedeceğin boş ilçeyi seç' : pending?.kind === 'retake' ? 'Kuşatma kırıldı! Rakibin bir ilçesini geri al' : 'Bilemedin. Rakibe devredeceğin ilçeni seç' }}</p>
           <span class="text-sm font-black tabular-nums text-ink-soft">{{ Math.ceil(match.remainingSeconds(pending?.deadline)) }}</span>
         </div>
         <p class="mt-1 text-sm font-semibold text-ink-soft">Haritada bir ilçeye dokun.</p>
@@ -273,7 +357,7 @@ async function giveUp() {
 
       <template v-else-if="s.step === 'answering'">
         <p class="mb-2 font-extrabold">{{ oppName }} soruyu cevaplıyor…</p>
-        <TimerBar :remaining="quizRemaining" :total="15" />
+        <TimerBar :remaining="quizRemaining" :total="quizTotal" />
       </template>
 
       <template v-else>
@@ -281,12 +365,30 @@ async function giveUp() {
       </template>
     </section>
 
+    <button
+      v-if="ability && (ability.usable || !ability.used)"
+      class="mx-auto flex min-h-12 items-center gap-2 rounded-2xl border-2 px-4 py-2 text-sm font-extrabold transition active:translate-y-px"
+      :class="[ability.usable ? 'border-ink bg-surface shadow-soft' : 'border-line bg-cream text-ink-soft', penaltyAbility ? 'animate-pulse border-p1 bg-p1/30' : '']"
+      :disabled="!ability.usable"
+      :title="ability.reason ?? ability.description"
+      @click="abilityOpen = true"
+    >
+      ⚡ {{ ability.name }}
+      <span v-if="!ability.usable" class="text-[11px] font-bold">(şu an değil)</span>
+    </button>
+    <p v-else-if="ability?.used" class="text-center text-xs font-bold text-ink-soft">{{ ability.name }} kullanıldı</p>
+
     <footer class="flex items-center justify-center gap-2 text-center">
       <button class="rounded-xl px-3 py-2 text-xs font-bold text-ink-soft hover:bg-ink/5" :aria-pressed="muted" @click="toggleSound">{{ muted ? '🔇 Ses kapalı' : '🔊 Ses açık' }}</button>
       <button class="rounded-xl px-3 py-2 text-xs font-bold text-ink-soft hover:bg-ink/5" @click="giveUp">Maçtan çekil</button>
     </footer>
 
-    <QuizModal v-if="quizReveal || (turn && iAmInTurn)" :turn="quizReveal ? null : turn" :reveal="quizReveal" :me-id="meId" :opp-name="oppName" :remaining="quizRemaining" :busy="match.busy" :context="quizContext" @answer="onAnswer" />
+    <Transition name="fade">
+      <div v-if="toast" class="fixed inset-x-0 top-4 z-50 mx-auto w-fit max-w-[90vw] rounded-2xl bg-ink px-5 py-3 text-center font-extrabold text-cream shadow-soft" role="status">⚡ {{ toast }}</div>
+    </Transition>
+    <AbilitySheet v-if="abilityOpen && ability" :ability="ability" :districts="s.districts" :me-id="meId" :busy="match.busy" @close="abilityOpen = false" @activate="useAbility" />
+
+    <QuizModal v-if="quizReveal || (turn && iAmInTurn)" :turn="quizReveal ? null : turn" :reveal="quizReveal" :me-id="meId" :opp-name="oppName" :remaining="quizRemaining" :total="quizTotal" :busy="match.busy" :context="quizContext" @answer="onAnswer" />
   </main>
   <p v-else class="mt-32 text-center font-bold text-ink-soft" role="status">Maç yükleniyor…</p>
 </template>

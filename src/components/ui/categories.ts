@@ -7,3 +7,7 @@ export const CATEGORY_META: Record<Category, { label: string; color: string }> =
   history: { label: 'Tarih', color: 'var(--color-cat-history)' },
   pop_culture: { label: 'Popüler Kültür', color: 'var(--color-cat-pop)' },
 }
+
+/** Mehter yeteneği altında kategori gizlidir. */
+export const HIDDEN_META = { label: 'Gizli kategori', color: '#d9d6e6' }
+export const categoryMeta = (c: Category | null | undefined) => (c ? CATEGORY_META[c] : HIDDEN_META)

@@ -91,6 +91,15 @@ export function playClash() {
   drum(c, 0.02, 0.45)
 }
 
+/** Sur kapısı yıkıldı: ağır taş gürültüsü */
+export function playBreach() {
+  const c = audio()
+  if (!c) return
+  noise(c, { dur: 0.5, gain: 0.4, freq: 600 })
+  tone(c, { freq: 90, to: 40, dur: 0.45, gain: 0.5 })
+  drum(c, 0.12, 0.45)
+}
+
 /** Bir ilçe fethedildi: davul + kısa zafer borusu */
 export function playCapture() {
   const c = audio()
