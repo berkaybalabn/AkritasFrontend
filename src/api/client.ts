@@ -76,6 +76,7 @@ export const api = {
     request<MatchState>('POST', `${m(id)}/districts/claim/`, { district_code: code }),
   forfeit: (id: string, code: DistrictCode) =>
     request<MatchState>('POST', `${m(id)}/districts/forfeit/`, { district_code: code }),
+  useJoker: (id: string) => request<MatchState>('POST', `${m(id)}/joker/`),
   activateAbility: (id: string, payload: AbilityPayload) => request<MatchState>('POST', `${m(id)}/abilities/activate/`, payload),
   leave: (id: string) => request<MatchState>('POST', `${m(id)}/leave/`),
 }

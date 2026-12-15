@@ -47,6 +47,13 @@ export interface GateInfo {
   is_breached: boolean
 }
 
+export interface JokerView {
+  used: boolean
+  usable: boolean
+  reason: string | null
+  hint: { removed_options: number[] | null; range: [number, number] | null } | null
+}
+
 export interface AbilityView {
   key: string
   name: string
@@ -85,6 +92,7 @@ export interface ActiveTurn {
   ability: string
   duel: boolean
   category_hidden: boolean
+  difficulty: number
 }
 
 export interface RevealedTurn {
@@ -143,6 +151,7 @@ export interface MatchState {
   turn_count: number
   /** Meydan okunabilecek (komşu, kilitsiz) rakip ilçeler; yalnızca sıra sendeyken dolu */
   attackable: DistrictCode[]
+  joker: JokerView
   ability: AbilityView | null
   effects: { armed_by: string | null; armed_ability: string | null; mehter_target: string | null; akinci_chain: string | null }
   gates: { defender_id: string; gates: GateInfo[] }[]

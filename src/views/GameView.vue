@@ -367,8 +367,8 @@ async function giveUp() {
 
     <button
       v-if="ability && (ability.usable || !ability.used)"
-      class="mx-auto flex min-h-12 items-center gap-2 rounded-2xl border-2 px-4 py-2 text-sm font-extrabold transition active:translate-y-px"
-      :class="[ability.usable ? 'border-ink bg-surface shadow-soft' : 'border-line bg-cream text-ink-soft', penaltyAbility ? 'animate-pulse border-p1 bg-p1/30' : '']"
+      class="chunky mx-auto flex min-h-12 items-center gap-2 rounded-2xl border-2 px-4 py-2 text-sm font-extrabold"
+      :class="[ability.usable ? 'border-ink bg-sun' : 'border-line bg-cream text-ink-soft shadow-none', penaltyAbility ? 'animate-pulse border-p1 bg-p1/30' : '']"
       :disabled="!ability.usable"
       :title="ability.reason ?? ability.description"
       @click="abilityOpen = true"
@@ -388,7 +388,7 @@ async function giveUp() {
     </Transition>
     <AbilitySheet v-if="abilityOpen && ability" :ability="ability" :districts="s.districts" :me-id="meId" :busy="match.busy" @close="abilityOpen = false" @activate="useAbility" />
 
-    <QuizModal v-if="quizReveal || (turn && iAmInTurn)" :turn="quizReveal ? null : turn" :reveal="quizReveal" :me-id="meId" :opp-name="oppName" :remaining="quizRemaining" :total="quizTotal" :busy="match.busy" :context="quizContext" @answer="onAnswer" />
+    <QuizModal v-if="quizReveal || (turn && iAmInTurn)" :turn="quizReveal ? null : turn" :reveal="quizReveal" :me-id="meId" :opp-name="oppName" :remaining="quizRemaining" :total="quizTotal" :joker="s.joker" :busy="match.busy" :context="quizContext" @answer="onAnswer" @joker="match.useJoker()" />
   </main>
   <p v-else class="mt-32 text-center font-bold text-ink-soft" role="status">Maç yükleniyor…</p>
 </template>

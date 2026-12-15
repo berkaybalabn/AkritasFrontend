@@ -128,6 +128,7 @@ export const useMatchStore = defineStore('match', () => {
 
   const startTurn = (target?: DistrictCode | GateCode) => act((id) => api.startTurn(id, target))
   const submitAnswer = (turnId: string, answer: Answer) => act((id) => api.answer(id, turnId, answer))
+  const useJoker = () => act((id) => api.useJoker(id))
   const activateAbility = (payload: AbilityPayload) => act((id) => api.activateAbility(id, payload))
   const claim = (code: DistrictCode) => act((id) => api.claim(id, code))
   const forfeit = (code: DistrictCode) => act((id) => api.forfeit(id, code))
@@ -142,6 +143,6 @@ export const useMatchStore = defineStore('match', () => {
 
   return {
     state, busy, error, fatal, serverNow, players, me, opponent,
-    remainingSeconds, attach, detach, create, join, startTurn, submitAnswer, activateAbility, claim, forfeit, leave, reset,
+    remainingSeconds, attach, detach, create, join, startTurn, submitAnswer, activateAbility, useJoker, claim, forfeit, leave, reset,
   }
 })

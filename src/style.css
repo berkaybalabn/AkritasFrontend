@@ -4,27 +4,31 @@
 @theme {
   --font-sans: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
 
-  --color-cream: #faf8f5;
+  --color-cream: #f6f3ff;
   --color-surface: #ffffff;
-  --color-ink: #2b2d42;
-  --color-ink-soft: #6b6e85;
-  --color-line: #ece7df;
+  --color-ink: #1f1a4a;
+  --color-ink-soft: #625d8f;
+  --color-line: #e2dcf7;
 
-  --color-ok: #2fbf71;
-  --color-bad: #ec5b5b;
-  --color-p1: #ff8a80;
-  --color-p2: #64dfdf;
+  --color-ok: #19c37d;
+  --color-bad: #ff4d6d;
+  --color-p1: #ff6b6b;
+  --color-p2: #2ed8e0;
   --color-free: #e5e0d8;
   --color-water: #dcebf3;
 
-  --color-cat-general: #bdb2ff;
-  --color-cat-chemistry: #9bf6ff;
-  --color-cat-closest: #ffd6a5;
-  --color-cat-history: #fdffb6;
-  --color-cat-pop: #ffadad;
+  --color-cat-general: #b8a4ff;
+  --color-cat-chemistry: #6ee7f5;
+  --color-cat-closest: #ffc875;
+  --color-cat-history: #ffe66d;
+  --color-cat-pop: #ff9eb5;
 
   --radius-card: 1.25rem;
-  --shadow-soft: 0 6px 24px -8px rgb(43 45 66 / 0.18);
+  --shadow-soft: 0 8px 26px -8px rgb(54 38 140 / 0.28);
+  --color-grape: #6c4cff;
+  --color-sun: #ffcf33;
+  --color-pink: #ff5ca8;
+  --color-mint: #19c37d;
 }
 
 html,
@@ -34,7 +38,12 @@ body,
 }
 
 body {
-  background: var(--color-cream);
+  background:
+    radial-gradient(900px 500px at 100% -10%, rgb(255 92 168 / 0.16), transparent 60%),
+    radial-gradient(800px 500px at -10% 0%, rgb(108 76 255 / 0.16), transparent 60%),
+    radial-gradient(700px 400px at 50% 110%, rgb(46 216 224 / 0.18), transparent 60%),
+    var(--color-cream);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
@@ -57,4 +66,113 @@ button:disabled {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---- canlı hareketler ---- */
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.8) translateY(12px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-8px) rotate(-1deg);
+  }
+  40% {
+    transform: translateX(8px) rotate(1deg);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+@keyframes bounce-ok {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.07) rotate(-1deg);
+  }
+  65% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes tick-urgent {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+@keyframes shine {
+  to {
+    background-position: 200% 0;
+  }
+}
+.anim-pop {
+  animation: pop-in 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.anim-slide {
+  animation: slide-up 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.anim-shake {
+  animation: shake 0.5s ease-in-out;
+}
+.anim-bounce-ok {
+  animation: bounce-ok 0.6s ease-out;
+}
+.anim-wiggle {
+  animation: wiggle 0.6s ease-in-out infinite;
+}
+.anim-tick {
+  animation: tick-urgent 0.5s ease-in-out infinite;
+}
+/* Kalın, "basılabilir" düğme hissi */
+.chunky {
+  box-shadow: 0 5px 0 0 rgb(31 26 74 / 0.9);
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+.chunky:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 0 rgb(31 26 74 / 0.9);
 }

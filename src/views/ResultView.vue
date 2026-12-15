@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Confetti from '@/components/ui/Confetti.vue'
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMatchStore } from '@/stores/matchStore'
@@ -59,9 +60,10 @@ function again() {
 
 <template>
   <main class="mx-auto min-h-dvh max-w-md px-5 py-8">
+    <Confetti v-if="s && s.result?.winner_id === s.you.player_id" big />
     <template v-if="s && verdict">
       <div class="rounded-card p-6 text-center shadow-soft" :class="verdict.tone">
-        <h1 class="text-4xl font-black">{{ verdict.title }}</h1>
+        <h1 class="anim-pop text-4xl font-black">{{ verdict.title }}</h1>
         <p class="mt-2 font-bold">{{ reason }}</p>
       </div>
 

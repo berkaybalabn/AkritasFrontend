@@ -7,15 +7,15 @@ withDefaults(
 
 <template>
   <button
-    class="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-extrabold transition active:translate-y-px disabled:opacity-50"
+    class="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-extrabold transition disabled:opacity-50"
     :class="[
       block ? 'w-full' : '',
       {
-        primary: 'bg-ink text-cream shadow-soft hover:bg-ink/90',
-        secondary: 'border-2 border-line bg-surface text-ink hover:border-ink/30',
+        primary: 'chunky border-2 border-ink bg-grape text-white hover:brightness-110',
+        secondary: 'chunky border-2 border-ink bg-surface text-ink hover:bg-sun/30',
         ghost: 'text-ink-soft hover:bg-ink/5',
-        p1: 'bg-p1 text-ink shadow-soft hover:brightness-95',
-        p2: 'bg-p2 text-ink shadow-soft hover:brightness-95',
+        p1: 'chunky border-2 border-ink bg-p1 text-ink hover:brightness-105',
+        p2: 'chunky border-2 border-ink bg-p2 text-ink hover:brightness-105',
       }[variant],
     ]"
     :disabled="loading"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { ActiveTurn, Answer, RevealedTurn } from '@/types/api'
+import type { ActiveTurn, Answer, JokerView, RevealedTurn } from '@/types/api'
+import Confetti from '@/components/ui/Confetti.vue'
 import TimerBar from '@/components/ui/TimerBar.vue'
 import { categoryMeta } from '@/components/ui/categories'
 
@@ -17,8 +18,9 @@ const props = defineProps<{
   busy: boolean
   context: string
   total: number
+  joker: JokerView | null
 }>()
-const emit = defineEmits<{ answer: [Answer] }>()
+const emit = defineEmits<{ answer: [Answer]; joker: [] }>()
 
 const q = computed(() => (props.reveal ?? props.turn)!.question)
 const meta = computed(() => categoryMeta(q.value.category))
@@ -54,11 +56,21 @@ function optionState(i: number): 'idle' | 'mine' | 'correct' | 'wrong' {
   return 'idle'
 }
 const OPTION_CLASS = {
-  idle: 'border-line bg-surface',
-  mine: 'border-ink bg-ink text-cream',
-  correct: 'border-ok bg-ok text-white',
-  wrong: 'border-bad bg-bad text-white',
+  idle: 'border-ink/80 bg-white',
+  mine: 'border-ink bg-ink text-white',
+  correct: 'border-ink bg-ok text-white anim-bounce-ok',
+  wrong: 'border-ink bg-bad text-white anim-shake',
 }
+/** Şık harfi rozetinin canlı renkleri (A-D) */
+const LETTER_COLORS = ['#ff6b6b', '#2ed8e0', '#ffcf33', '#19c37d']
+const removed = computed(() => (props.reveal ? [] : (props.joker?.hint?.removed_options ?? [])))
+const rangeHint = computed(() => (props.reveal ? null : (props.joker?.hint?.range ?? null)))
+const iWon = computed(() => {
+  const r = props.reveal
+  if (!r) return false
+  return amAttacker.value ? r.attacker_won === true : r.attacker_won === false
+})
+const showJoker = computed(() => !props.reveal && !!props.joker && !props.joker.used && !props.turn?.you_answered)
 function whoPicked(i: number): string[] {
   if (!props.reveal) return []
   const out: string[] = []
@@ -127,29 +139,38 @@ const guessRows = computed(() => {
       <!-- üst şerit -->
       <div class="flex items-center justify-between gap-3">
         <span class="rounded-full px-3.5 py-1.5 text-sm font-extrabold text-ink" :style="{ background: meta.color }">{{ meta.label }}</span>
-        <span class="min-w-0 flex-1 truncate text-center text-xs font-bold text-ink-soft">{{ context }}</span>
-        <span v-if="!reveal" class="w-10 text-right text-2xl font-black tabular-nums" :class="remaining <= 5 ? 'text-p1' : ''">{{ Math.min(total, Math.ceil(remaining)) }}</span>
-        <span v-else class="w-10" />
+        <span class="min-w-0 flex-1 text-center text-xs font-bold text-ink-soft">
+          <span v-if="turn && !reveal" class="mr-1" :title="['Kolay', 'Orta', 'Zor'][(turn.difficulty || 1) - 1]">{{ '🔥'.repeat(Math.max(1, turn.difficulty || 1)) }}</span>
+          <span class="truncate">{{ context }}</span>
+        </span>
+        <span v-if="!reveal" class="grid size-11 place-items-center rounded-full border-2 border-ink text-xl font-black tabular-nums" :class="remaining <= 5 ? 'anim-tick bg-bad text-white' : 'bg-white'">{{ Math.min(total, Math.ceil(remaining)) }}</span>
+        <span v-else class="size-11" />
       </div>
       <TimerBar v-if="!reveal" class="mt-3" :remaining="remaining" :total="total" />
       <div v-else class="mt-3 h-3" />
 
       <!-- soru kartı -->
-      <div class="mt-4 rounded-card p-6 text-center shadow-soft" :style="{ background: meta.color }">
+      <div :key="(reveal ?? turn)?.id" class="anim-pop mt-4 rounded-card border-2 border-ink p-6 text-center shadow-soft" :style="{ background: meta.color }">
         <h2 class="text-2xl font-extrabold leading-snug text-ink">{{ q.prompt }}</h2>
       </div>
+
+      <!-- joker ipucu -->
+      <p v-if="rangeHint" class="anim-pop mt-3 rounded-2xl border-2 border-ink bg-sun px-4 py-2 text-center text-sm font-extrabold">
+        💡 Cevap {{ fmt(rangeHint[0]) }} ile {{ fmt(rangeHint[1]) }} arasında {{ unit }}
+      </p>
 
       <!-- çoktan seçmeli -->
       <div v-if="q.type === 'multiple_choice'" class="mt-5 grid flex-1 content-start gap-3">
         <button
           v-for="(opt, i) in q.options"
           :key="i"
-          class="relative flex min-h-16 items-center gap-3 rounded-2xl border-[3px] px-4 py-3 text-left text-lg font-bold transition active:translate-y-px"
-          :class="[OPTION_CLASS[optionState(i)], reveal && optionState(i) === 'idle' ? 'opacity-50' : '']"
-          :disabled="locked"
+          class="anim-slide chunky relative flex min-h-16 items-center gap-3 rounded-2xl border-[3px] px-4 py-3 text-left text-lg font-bold"
+          :class="[OPTION_CLASS[optionState(i)], reveal && optionState(i) === 'idle' ? 'opacity-50' : '', removed.includes(i) ? 'pointer-events-none opacity-25 line-through' : '']"
+          :style="{ animationDelay: `${i * 70}ms` }"
+          :disabled="locked || removed.includes(i)"
           @click="choose(i)"
         >
-          <span class="grid size-9 shrink-0 place-items-center rounded-xl text-base font-black" :class="optionState(i) === 'idle' ? 'bg-ink/8' : 'bg-white/25'">{{ letters[i] }}</span>
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink text-base font-black text-ink" :style="{ background: LETTER_COLORS[i] }">{{ letters[i] }}</span>
           <span class="flex-1">{{ opt }}</span>
           <span v-if="reveal && whoPicked(i).length" class="flex shrink-0 flex-col items-end gap-0.5">
             <span v-for="w in whoPicked(i)" :key="w" class="rounded-full bg-white/30 px-2 py-0.5 text-[11px] font-extrabold">{{ w }}</span>
@@ -160,7 +181,7 @@ const guessRows = computed(() => {
       <!-- tahmin -->
       <div v-else class="mt-5 flex flex-1 flex-col">
         <template v-if="!reveal">
-          <div class="rounded-card border-[3px] bg-surface px-5 py-6 text-center shadow-soft" :class="digits ? 'border-ink' : 'border-line'">
+          <div class="rounded-card border-[3px] bg-surface px-5 py-6 text-center shadow-soft" :class="digits ? 'border-ink' : 'border-ink/30'">
             <div class="truncate text-5xl font-black tabular-nums" :class="digits ? 'text-ink' : 'text-ink/20'">{{ shownGuess }}</div>
             <div v-if="unit" class="mt-1 text-sm font-bold text-ink-soft">{{ unit }}</div>
           </div>
@@ -169,7 +190,7 @@ const guessRows = computed(() => {
               v-for="k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'back']"
               :key="k"
               type="button"
-              class="min-h-14 rounded-2xl bg-surface text-2xl font-black shadow-soft transition active:translate-y-px active:bg-ink/10 disabled:opacity-50"
+              class="chunky min-h-14 rounded-2xl border-2 border-ink bg-white text-2xl font-black disabled:opacity-50"
               :disabled="locked"
               :aria-label="k === 'back' ? 'Sil' : k"
               @click="press(k)"
@@ -177,16 +198,16 @@ const guessRows = computed(() => {
               {{ k === 'back' ? '⌫' : k }}
             </button>
           </div>
-          <button type="button" class="mt-4 min-h-14 w-full rounded-2xl bg-ink text-lg font-extrabold text-cream transition active:translate-y-px disabled:opacity-40" :disabled="locked || parsed === null" @click="submitGuess">Tahmini gönder</button>
+          <button type="button" class="chunky mt-4 min-h-14 w-full rounded-2xl border-2 border-ink bg-grape text-lg font-extrabold text-white disabled:opacity-40" :disabled="locked || parsed === null" @click="submitGuess">Tahmini gönder</button>
         </template>
 
         <template v-else>
-          <div class="rounded-card bg-ok p-5 text-center text-white shadow-soft">
+          <div class="anim-pop rounded-card border-2 border-ink bg-ok p-5 text-center text-white shadow-soft">
             <div class="text-sm font-extrabold uppercase tracking-wider opacity-90">Doğru cevap</div>
             <div class="mt-1 text-4xl font-black tabular-nums">{{ fmt(reveal.correct_answer.numeric_value ?? 0) }} <span class="text-xl">{{ unit }}</span></div>
           </div>
           <div class="mt-3 grid gap-2.5">
-            <div v-for="row in guessRows" :key="row.who" class="flex items-center justify-between rounded-2xl px-5 py-4 text-white" :class="row.value === null ? 'bg-ink-soft' : row.good ? 'bg-ok' : 'bg-bad'">
+            <div v-for="row in guessRows" :key="row.who" class="anim-slide flex items-center justify-between rounded-2xl border-2 border-ink px-5 py-4 text-white" :class="row.value === null ? 'bg-ink-soft' : row.good ? 'bg-ok' : 'bg-bad'">
               <span class="font-extrabold">{{ row.who }}</span>
               <span class="text-xl font-black tabular-nums">{{ row.value === null ? 'cevap yok' : `${fmt(row.value)} ${unit}` }}</span>
             </div>
@@ -194,7 +215,18 @@ const guessRows = computed(() => {
         </template>
       </div>
 
+      <button
+        v-if="showJoker"
+        type="button"
+        class="chunky mx-auto mt-5 flex min-h-12 items-center gap-2 rounded-2xl border-2 border-ink bg-sun px-5 py-2 font-extrabold disabled:opacity-40"
+        :disabled="!joker!.usable || busy"
+        @click="emit('joker')"
+      >
+        {{ q.type === 'multiple_choice' ? '✂️ Yarı yarıya joker' : '💡 Aralık jokeri' }}
+        <span class="rounded-full bg-ink px-2 py-0.5 text-[11px] text-white">1 hak</span>
+      </button>
       <p v-if="submitted && !reveal" class="mt-4 text-center text-sm font-bold text-ink-soft">Cevabın gönderildi, rakip bekleniyor…</p>
+      <Confetti v-if="reveal && iWon" :key="reveal.id" />
     </div>
   </div>
 </template>
